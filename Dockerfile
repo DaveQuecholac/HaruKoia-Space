@@ -33,9 +33,9 @@ ENV APP=${APP}
 WORKDIR /motor
 
 # curl: Coolify (y el HEALTHCHECK de la imagen) lo usan para /health.
-# Sin esto, el healthcheck falla y el proxy ve el contenedor como caído.
+# git y ca-certificates: el host en modo global clona y hace push por HTTPS.
 RUN apt-get update \
-  && apt-get install -y --no-install-recommends curl \
+  && apt-get install -y --no-install-recommends ca-certificates curl git \
   && rm -rf /var/lib/apt/lists/*
 
 COPY . .
@@ -61,6 +61,9 @@ ENV VITE_HOST_URL=${VITE_HOST_URL}
 ENV VITE_TLDRAW_LICENSE_KEY=${VITE_TLDRAW_LICENSE_KEY}
 
 RUN if [ "$APP" = "web" ]; then pnpm --filter @harukoia/web build; fi
+
+# El proceso corre como `node`. El clon de la sala global y el SQLite viven en /motor/data.
+RUN mkdir -p /motor/data && chown -R node:node /motor/data
 
 ENV HOST=0.0.0.0
 ENV PORT=8080
