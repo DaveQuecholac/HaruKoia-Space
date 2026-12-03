@@ -1,6 +1,7 @@
 import type { CausaDeRechazoDeEntrada } from '@harukoia/cliente-del-relay';
 import type { CausaDeAccionRechazada, CausaDeCierre, Rol, TokenDeInvitacion, TokenDeWebDelHost } from '@harukoia/domain';
 import { useEffect, useRef, useState } from 'react';
+import type { Editor } from 'tldraw';
 import type * as Y from 'yjs';
 
 import { type Invitacion, crearEnlace } from '../../entrada/enlace-de-invitacion/enlace-de-invitacion.ts';
@@ -11,6 +12,7 @@ import {
   type PresenciaDelLienzo,
   conectarALaSala,
 } from '../conexion-a-la-sala/conexion-a-la-sala.ts';
+import { HerramientaDeRecorte } from '../herramienta-de-recorte/herramienta-de-recorte.tsx';
 import { HistorialDeVersiones } from '../historial-de-versiones/historial-de-versiones.tsx';
 import { StagingDeVersion } from '../staging-de-version/staging-de-version.tsx';
 import './pantalla-de-sala.css';
@@ -64,6 +66,7 @@ const ESTADO_VISIBLE = {
 
 export function PantallaDeSala(props: {
   readonly orquestador: string;
+  readonly urlDelHost: string;
   readonly invitacion: Invitacion;
   readonly nombre: string;
   readonly tokenDeWebDelHost: TokenDeWebDelHost | undefined;
@@ -91,6 +94,7 @@ export function PantallaDeSala(props: {
   const [presencia, setPresencia] = useState<PresenciaDelLienzo | undefined>(undefined);
   const [generacion, setGeneracion] = useState(0);
   const [sincronizado, setSincronizado] = useState(false);
+  const [editor, setEditor] = useState<Editor | null>(null);
   const [logFallido, setLogFallido] = useState(false);
   const conexion = useRef<ConexionALaSala>(undefined);
   const alCambiarLaInvitacion = useRef(props.alCambiarLaInvitacion);
@@ -184,20 +188,41 @@ export function PantallaDeSala(props: {
     <div className="sala">
       <header className="sala-barra">
         <span className="sala-marca">HaruKoia</span>
-        <span>{invitacion.sala}</span>
+        <span className="sala-codigo" title={`Sala ${invitacion.sala}`}>
+          {invitacion.sala}
+        </span>
         {enElTablero ? (
-          <span className="sala-estado" aria-live="polite">
+          <span className={`sala-estado sala-estado-${estado.tipo}`} aria-live="polite">
             {ESTADO_VISIBLE[estado.tipo]}
           </span>
         ) : null}
-        <span className="sala-orquestador">{new URL(orquestador).host}</span>
+        <span className="sala-orquestador" title={`Orquestador: ${new URL(orquestador).host}`}>
+          {new URL(orquestador).host}
+        </span>
         <span className="sala-espacio" />
         {enElTablero && participantes.length > 0 ? (
-          <span className="sala-personas">
-            {participantes
-              .map((p) => `${p.nombre ?? '(sin nombre)'} · ${p.rol ? NOMBRE_DEL_ROL[p.rol] : 'sin rol'}${p.soyYo ? ' (tú)' : ''}`)
-              .join(' · ')}
-          </span>
+          <ul className="sala-personas" aria-label="Participantes">
+            {participantes.map((p, i) => {
+              const nombreVisible = p.nombre ?? '(sin nombre)';
+              const rol = p.rol ? NOMBRE_DEL_ROL[p.rol] : 'sin rol';
+              return (
+                <li
+                  key={`${nombreVisible}-${i}`}
+                  className={p.soyYo ? 'sala-persona sala-persona-yo' : 'sala-persona'}
+                  title={`${nombreVisible} · ${rol}${p.soyYo ? ' (tú)' : ''}`}
+                >
+                  <span className="sala-persona-inicial" aria-hidden="true">
+                    {nombreVisible.trim().charAt(0).toUpperCase() || '?'}
+                  </span>
+                  <span className="sala-persona-nombre">
+                    {nombreVisible}
+                    {p.soyYo ? ' (tú)' : ''}
+                  </span>
+                  <span className="sala-persona-rol">{rol}</span>
+                </li>
+              );
+            })}
+          </ul>
         ) : null}
         {miRol === 'host' ? (
           <>
@@ -252,7 +277,11 @@ export function PantallaDeSala(props: {
               sincronizado={sincronizado}
               sembrar={miRol === 'host'}
               presencia={presencia}
+              alMontarEditor={setEditor}
             />
+            {miRol === 'host' ? (
+              <HerramientaDeRecorte editor={editor} urlDelHost={props.urlDelHost} tokenDeWebDelHost={tokenDeWebDelHost} />
+            ) : null}
           </div>
           {miRol === 'host' ? (
             <StagingDeVersion
