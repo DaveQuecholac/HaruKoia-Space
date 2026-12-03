@@ -104,6 +104,7 @@ export function App() {
       <Inicio
         nombre={nombre}
         urlDelHost={configuracion.host}
+        urlDelOrquestador={configuracion.orquestador}
         alCambiarNombre={() => setCambiandoNombre(true)}
         alSerHost={serHost}
         alUnirse={navegar}

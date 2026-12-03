@@ -12,7 +12,11 @@
  */
 
 export const RUTAS = {
-  /** Host → orquestador. Permanente, una por sala. Lleva control, no datos. */
+  /**
+   * Host → orquestador. Permanente, una por sala. Lleva control, no datos.
+   * La pestaña que pide ser host de la sala global usa la misma ruta: un
+   * mensaje, la respuesta, y se cierra. El token no va en esta URL.
+   */
   control: '/relay/control',
   /** Invitado → orquestador. Se vuelve conexión de datos al emparejarse. */
   invitado: '/relay/sala',

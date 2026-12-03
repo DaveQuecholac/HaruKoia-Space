@@ -18,6 +18,10 @@ import { archivoDeColaPorDefecto } from './publicacion/correr-publicacion/correr
 import { raizDelRepositorioGit } from './publicacion/git/ejecutar-git.ts';
 import { registro } from './registro-del-proceso/registro-del-proceso.ts';
 import { archivoDeLaSala } from './sala/archivo-de-la-sala.ts';
+import { clonarRepositorio, destinoDelClon, leerEntornoDeClon } from './sala-global/clonar-repositorio/clonar-repositorio.ts';
+import { crearEntregaDeTokenDeWeb } from './sala-global/entrega-de-token-de-web/entrega-de-token-de-web.ts';
+import { leerModoDeHost, type ModoDeHost } from './sala-global/modo-de-host/modo-de-host.ts';
+import { publicarSinCheckout } from './sala-global/sin-checkout/sin-checkout.ts';
 import {
   cuentaDeLaIdentidad,
   guardarIdentidad,
@@ -39,6 +43,36 @@ if (!urlDelOrquestador) {
     ejemplo: 'wss://orquestador.harukoia.local.iokoia.dev',
   });
   process.exit(1);
+}
+
+let modo: ModoDeHost;
+try {
+  modo = leerModoDeHost(process.env);
+} catch (error) {
+  registro.error('HOST_MODO no es válido', { causa: causaDe(error) });
+  process.exit(1);
+}
+registro.info('modo de host', { modo });
+
+// El clon va antes del registro. Si falla, el proceso termina y la sala no se anuncia.
+let raizClonada: string | null = null;
+if (modo === 'global') {
+  const pedido = leerEntornoDeClon(process.env);
+  if (!pedido.ok) {
+    registro.error('no se pudo clonar el repositorio de la sala', { causa: pedido.causa });
+    process.exit(1);
+  }
+  const clon = await clonarRepositorio({
+    url: pedido.url,
+    destino: destinoDelClon(process.cwd()),
+    credencial: pedido.credencial,
+  });
+  if (!clon.ok) {
+    registro.error('no se pudo clonar el repositorio de la sala', { causa: clon.causa });
+    process.exit(1);
+  }
+  raizClonada = clon.raiz;
+  registro.info('repositorio de la sala clonado', { raiz: raizClonada });
 }
 
 // La identidad se lee antes de abrir el documento y de registrarse (D2, F4).
@@ -118,26 +152,35 @@ const tipDeTrabajo = crearTipDeTrabajo(
   (await almacenDeCommits.listarHistorial(identidad.sala)).at(-1)?.id ?? null,
 );
 
-// Publicaciones van a la raíz del repo git, no al cwd del proceso (p. ej. apps/host).
+// En usuario, las publicaciones van a la raíz del repo git, no al cwd del proceso.
+// En global, la raíz es el clon de GIT_REMOTE_URL.
 const cwdDelHost = process.cwd();
-const raizDelRepo = await raizDelRepositorioGit(cwdDelHost);
-if (raizDelRepo === null) {
+const raizDelRepo = modo === 'usuario' ? await raizDelRepositorioGit(cwdDelHost) : raizClonada;
+if (modo === 'usuario' && raizDelRepo === null) {
   registro.error('no se pudo resolver la raíz del repositorio git para publicar (D-H5-4)');
   process.exit(1);
 }
-const vinculoCreado = crearVinculoSalaRepo({
-  sala: identidad.sala,
-  raizDelCheckout: raizDelRepo,
-});
-if (!vinculoCreado.ok) {
+const vinculoCreado =
+  raizDelRepo === null
+    ? null
+    : crearVinculoSalaRepo({
+        sala: identidad.sala,
+        raizDelCheckout: raizDelRepo,
+      });
+if (vinculoCreado && !vinculoCreado.ok) {
   registro.error('no se pudo vincular sala↔repo', { causa: vinculoCreado.causa });
   process.exit(1);
 }
-const vinculoSalaRepo = vinculoCreado.vinculo;
-registro.info('vínculo sala↔repo', {
-  raiz: vinculoSalaRepo.raizDelCheckout,
-  cwdDelHost,
-});
+const vinculoSalaRepo = vinculoCreado?.ok ? vinculoCreado.vinculo : null;
+if (vinculoSalaRepo) {
+  registro.info('vínculo sala↔repo', {
+    raiz: vinculoSalaRepo.raizDelCheckout,
+    cwdDelHost,
+  });
+} else {
+  registro.error('la sala global no tiene clon');
+  process.exit(1);
+}
 
 const falloInyectado = process.env.HARUKOIA_PUBLICAR_FALLA?.trim();
 const archivoDeCola = archivoDeColaPorDefecto(cwdDelHost);
@@ -174,20 +217,24 @@ try {
         documento: () => sala.documento(),
         tip: tipDeTrabajo,
       }),
-      publicar: publicar({
-        sala: identidad.sala,
-        almacen: almacenDeCommits,
-        vinculo: vinculoSalaRepo,
-        archivoDeCola,
-        ...(falloInyectado ? { falloInyectado } : {}),
-      }),
-      'reintentar-publicacion': publicar({
-        sala: identidad.sala,
-        almacen: almacenDeCommits,
-        vinculo: vinculoSalaRepo,
-        archivoDeCola,
-        ...(falloInyectado ? { falloInyectado } : {}),
-      }),
+      publicar: vinculoSalaRepo
+        ? publicar({
+            sala: identidad.sala,
+            almacen: almacenDeCommits,
+            vinculo: vinculoSalaRepo,
+            archivoDeCola,
+            ...(falloInyectado ? { falloInyectado } : {}),
+          })
+        : publicarSinCheckout(),
+      'reintentar-publicacion': vinculoSalaRepo
+        ? publicar({
+            sala: identidad.sala,
+            almacen: almacenDeCommits,
+            vinculo: vinculoSalaRepo,
+            archivoDeCola,
+            ...(falloInyectado ? { falloInyectado } : {}),
+          })
+        : publicarSinCheckout(),
     },
     historial: async () => {
       const commits = await almacenDeCommits.listarHistorial(identidad.sala);
@@ -242,12 +289,21 @@ function causaDe(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
+const entregaDeToken = modo === 'global' ? crearEntregaDeTokenDeWeb(identidad.tokenDeWebDelHost) : null;
+let tokenDeInvitacionAlPedir = (): typeof identidad.tokenDeInvitacion => identidad.tokenDeInvitacion;
 const conexion = conectarAlOrquestador({
   url: urlDelOrquestador,
   identidad,
+  modo,
   registro,
   manejadores: { sesion: sala.manejador },
+  ...(entregaDeToken
+    ? {
+        entregarTokenDeWeb: () => entregaDeToken.reclamar(tokenDeInvitacionAlPedir()),
+      }
+    : {}),
 });
+tokenDeInvitacionAlPedir = conexion.invitacionVigente;
 
 const origenDeLaWeb = process.env.WEB_ORIGEN;
 const invitacionVigente = conexion.invitacionVigente;
@@ -265,6 +321,7 @@ const server = createServer((req, res) => {
   if (origenDeLaWeb && atenderInvitacion(req, res, { identidad, invitacionVigente, origenDeLaWeb })) return;
   if (
     origenDeLaWeb &&
+    vinculoSalaRepo &&
     atenderInterpretacion(req, res, {
       origenDeLaWeb,
       tokenDeWebDelHost: identidad.tokenDeWebDelHost,
@@ -282,7 +339,7 @@ const server = createServer((req, res) => {
   }
   if (req.url === '/health') {
     res.writeHead(200, { 'content-type': 'application/json' });
-    res.end(JSON.stringify({ service: 'host', status: 'ok' }));
+    res.end(JSON.stringify({ service: 'host', status: 'ok', modo }));
     return;
   }
   res.writeHead(404, { 'content-type': 'application/json' });

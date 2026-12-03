@@ -31,7 +31,8 @@ import {
 import type { Registro } from '@harukoia/registro';
 import { WebSocket, WebSocketServer } from 'ws';
 
-import { crearRegistroDeSalas, type RegistroDeSalas } from '../registro-de-salas/registro-de-salas.ts';
+import { crearRegistroDeSalas, type RegistroDeSalas, type SalaRegistrada } from '../registro-de-salas/registro-de-salas.ts';
+import { crearColaDeHostGlobal, type PestanaDeHostGlobal } from './cola-de-host-global/cola-de-host-global.ts';
 import { crearEmparejador, type Emparejador } from './emparejamiento/emparejamiento.ts';
 import { COLA_MAXIMA_POR_CONEXION } from './limites/limites.ts';
 
@@ -168,6 +169,28 @@ export function montarTunel(servidor: Server, opciones: OpcionesDelTunel): Tunel
    * cerrar a los invitados de una sala cuando su host la cierra.
    */
   const unidas = new Map<IdentificadorDeConexion, { sala: IdentificadorDeSala; puntas: Puntas }>();
+  const colaDeHostGlobal = crearColaDeHostGlobal();
+
+  function preguntar(registrada: SalaRegistrada) {
+    return {
+      sala: registrada.sala,
+      pedirToken: () => registrada.enlace.enviar(serializarControl({ tipo: 'pedir-token-de-web' })),
+    };
+  }
+
+  function pestanaDe(socket: WebSocket): PestanaDeHostGlobal {
+    return {
+      abierta: () => socket.readyState === WebSocket.OPEN,
+      entregar: (sala, tokenDeInvitacion, tokenDeWebDelHost) => {
+        enviarControl(socket, { tipo: 'host-global-entregado', sala, tokenDeInvitacion, tokenDeWebDelHost });
+        socket.close(1000);
+      },
+      rechazar: (causa) => {
+        enviarControl(socket, { tipo: 'host-global-rechazado', causa });
+        socket.close(1008);
+      },
+    };
+  }
 
   const alUpgrade = (peticion: IncomingMessage, socket: Duplex, cabecera: Buffer): void => {
     const ruta = new URL(peticion.url ?? '/', 'http://interno').pathname;
@@ -205,6 +228,12 @@ export function montarTunel(servidor: Server, opciones: OpcionesDelTunel): Tunel
         atenderControlDelHost(socket, mensaje);
         return;
       }
+      if (ruta === RUTAS.control && mensaje.tipo === 'pedir-host-global') {
+        const pestana = pestanaDe(socket);
+        colaDeHostGlobal.pedir(pestana, salas.salasGlobales().map(preguntar));
+        socket.once('close', () => colaDeHostGlobal.soltar(pestana));
+        return;
+      }
       if (ruta === RUTAS.invitado && mensaje.tipo === 'entrar') {
         atenderInvitado(socket, mensaje);
         return;
@@ -222,12 +251,13 @@ export function montarTunel(servidor: Server, opciones: OpcionesDelTunel): Tunel
     socket: WebSocket,
     registroDeSala: Extract<MensajeDeControl, { tipo: 'registrar' }>,
   ): void {
-    const { sala, tokenDeHost, tokenDeInvitacion } = registroDeSala;
+    const { sala, tokenDeHost, tokenDeInvitacion, modo } = registroDeSala;
 
     const alta = salas.registrar({
       sala,
       tokenDeHost,
       tokenDeInvitacion,
+      modo,
       enlace: {
         enviar: (texto) => {
           if (socket.readyState === WebSocket.OPEN) socket.send(texto);
@@ -271,6 +301,26 @@ export function montarTunel(servidor: Server, opciones: OpcionesDelTunel): Tunel
       if (leido.mensaje.tipo === 'cerrar-sala') {
         echarInvitadosDe(sala, 'host-cerro-la-sala');
         salas.cerrar(sala, tokenDeHost);
+        return;
+      }
+      if (leido.mensaje.tipo === 'token-de-web' || leido.mensaje.tipo === 'token-de-web-rechazado') {
+        const registrada = salas.resolver(sala);
+        if (registrada) {
+          colaDeHostGlobal.responder(
+            preguntar(registrada),
+            leido.mensaje.tipo === 'token-de-web'
+              ? {
+                  ok: true,
+                  tokenDeInvitacion: leido.mensaje.tokenDeInvitacion,
+                  tokenDeWebDelHost: leido.mensaje.tokenDeWebDelHost,
+                }
+              : { ok: false, causa: leido.mensaje.causa },
+          );
+          registroDeLaSala.info(
+            leido.mensaje.tipo === 'token-de-web' ? 'token de web reenviado a la pestaña' : 'token de web no entregado',
+            leido.mensaje.tipo === 'token-de-web-rechazado' ? { causa: leido.mensaje.causa } : {},
+          );
+        }
         return;
       }
 

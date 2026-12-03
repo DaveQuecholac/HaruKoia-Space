@@ -21,6 +21,12 @@ const levantados: ProcesoLevantado[] = [];
 const directoriosTemporales: string[] = [];
 let cuentasDePrueba = 0;
 
+export type OpcionesDeLevantar = {
+  readonly espera?: number;
+  /** Directorio de trabajo. Sirve para arrancar el host fuera de un repo git. */
+  readonly cwd?: string;
+};
+
 /**
  * Lanza un proceso del motor y lee de su salida el puerto en que quedó
  * escuchando. Por defecto con puerto cero, así dos corridas no chocan.
@@ -30,13 +36,15 @@ let cuentasDePrueba = 0;
 export function levantar(
   rutaDelMain: string,
   entorno: Record<string, string> = {},
-  espera = 15_000,
+  opciones: OpcionesDeLevantar = {},
 ): Promise<ProcesoLevantado> {
+  const espera = opciones.espera ?? 15_000;
   const main = fileURLToPath(new URL(`../../../../${rutaDelMain}`, import.meta.url));
   const preparado = entornoDelProceso(rutaDelMain, entorno);
 
   const proceso = spawn(process.execPath, [main], {
     env: preparado.env,
+    ...(opciones.cwd === undefined ? {} : { cwd: opciones.cwd }),
     stdio: ['ignore', 'pipe', 'pipe'],
   });
 

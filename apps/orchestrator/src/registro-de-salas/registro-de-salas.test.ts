@@ -55,7 +55,7 @@ describe('alta y resolución', () => {
     const registro = nuevoRegistro();
     const { enlace } = enlaceDePrueba();
 
-    const alta = registro.registrar({
+    const alta = registro.registrar({ modo: 'usuario',
       sala: identidad.sala,
       tokenDeHost: identidad.tokenDeHost,
       tokenDeInvitacion: identidad.tokenDeInvitacion,
@@ -76,7 +76,7 @@ describe('alta y resolución', () => {
 
   it('resolver no entrega el token de host', () => {
     const registro = nuevoRegistro();
-    registro.registrar({
+    registro.registrar({ modo: 'usuario',
       sala: identidad.sala,
       tokenDeHost: identidad.tokenDeHost,
       tokenDeInvitacion: identidad.tokenDeInvitacion,
@@ -92,8 +92,8 @@ describe('alta y resolución', () => {
     const registro = nuevoRegistro();
     const otra = generarIdentidadDeSala();
 
-    registro.registrar({ ...identidad, enlace: enlaceDePrueba().enlace });
-    registro.registrar({ ...otra, enlace: enlaceDePrueba().enlace });
+    registro.registrar({ modo: 'usuario', ...identidad, enlace: enlaceDePrueba().enlace });
+    registro.registrar({ modo: 'usuario', ...otra, enlace: enlaceDePrueba().enlace });
 
     expect(registro.salasVivas()).toBe(2);
   });
@@ -103,10 +103,10 @@ describe('otro host reclama una sala ocupada', () => {
   it('lo rechaza con causa clara', () => {
     const registro = nuevoRegistro();
     const original = enlaceDePrueba();
-    registro.registrar({ ...identidad, enlace: original.enlace });
+    registro.registrar({ modo: 'usuario', ...identidad, enlace: original.enlace });
 
     const intruso = generarIdentidadDeSala();
-    const resultado = registro.registrar({
+    const resultado = registro.registrar({ modo: 'usuario',
       sala: identidad.sala,
       tokenDeHost: intruso.tokenDeHost,
       tokenDeInvitacion: intruso.tokenDeInvitacion,
@@ -119,10 +119,10 @@ describe('otro host reclama una sala ocupada', () => {
   it('no desaloja al host legítimo', () => {
     const registro = nuevoRegistro();
     const original = enlaceDePrueba();
-    registro.registrar({ ...identidad, enlace: original.enlace });
+    registro.registrar({ modo: 'usuario', ...identidad, enlace: original.enlace });
 
     const intruso = generarIdentidadDeSala();
-    registro.registrar({
+    registro.registrar({ modo: 'usuario',
       sala: identidad.sala,
       tokenDeHost: intruso.tokenDeHost,
       tokenDeInvitacion: intruso.tokenDeInvitacion,
@@ -137,11 +137,11 @@ describe('otro host reclama una sala ocupada', () => {
 describe('el mismo host vuelve — decisión D5', () => {
   it('recupera su sala de inmediato, sin esperar a que expire', () => {
     const registro = nuevoRegistro();
-    registro.registrar({ ...identidad, enlace: enlaceDePrueba().enlace });
+    registro.registrar({ modo: 'usuario', ...identidad, enlace: enlaceDePrueba().enlace });
 
     avanzar(2_000);
     const nuevo = enlaceDePrueba();
-    const resultado = registro.registrar({ ...identidad, enlace: nuevo.enlace });
+    const resultado = registro.registrar({ modo: 'usuario', ...identidad, enlace: nuevo.enlace });
 
     expect(resultado).toEqual({ ok: true, reemplazo: true });
     expect(registro.salasVivas()).toBe(1);
@@ -150,9 +150,9 @@ describe('el mismo host vuelve — decisión D5', () => {
   it('cierra la conexión anterior con la causa del protocolo', () => {
     const registro = nuevoRegistro();
     const vieja = enlaceDePrueba();
-    registro.registrar({ ...identidad, enlace: vieja.enlace });
+    registro.registrar({ modo: 'usuario', ...identidad, enlace: vieja.enlace });
 
-    registro.registrar({ ...identidad, enlace: enlaceDePrueba().enlace });
+    registro.registrar({ modo: 'usuario', ...identidad, enlace: enlaceDePrueba().enlace });
 
     expect(vieja.cierres).toEqual(['host-reemplazado']);
   });
@@ -161,8 +161,8 @@ describe('el mismo host vuelve — decisión D5', () => {
     const registro = nuevoRegistro();
     const vieja = enlaceDePrueba();
     const nueva = enlaceDePrueba();
-    registro.registrar({ ...identidad, enlace: vieja.enlace });
-    registro.registrar({ ...identidad, enlace: nueva.enlace });
+    registro.registrar({ modo: 'usuario', ...identidad, enlace: vieja.enlace });
+    registro.registrar({ modo: 'usuario', ...identidad, enlace: nueva.enlace });
 
     registro.resolver(identidad.sala)?.enlace.enviar('hola');
 
@@ -172,11 +172,11 @@ describe('el mismo host vuelve — decisión D5', () => {
 
   it('conserva desde cuándo existe la sala', () => {
     const registro = nuevoRegistro();
-    registro.registrar({ ...identidad, enlace: enlaceDePrueba().enlace });
+    registro.registrar({ modo: 'usuario', ...identidad, enlace: enlaceDePrueba().enlace });
     const original = registro.resolver(identidad.sala)?.registradaEn;
 
     avanzar(5_000);
-    registro.registrar({ ...identidad, enlace: enlaceDePrueba().enlace });
+    registro.registrar({ modo: 'usuario', ...identidad, enlace: enlaceDePrueba().enlace });
 
     expect(registro.resolver(identidad.sala)?.registradaEn).toBe(original);
   });
@@ -185,7 +185,7 @@ describe('el mismo host vuelve — decisión D5', () => {
 describe('latido', () => {
   it('mantiene viva la sala más allá de la tolerancia', () => {
     const registro = nuevoRegistro();
-    registro.registrar({ ...identidad, enlace: enlaceDePrueba().enlace });
+    registro.registrar({ modo: 'usuario', ...identidad, enlace: enlaceDePrueba().enlace });
 
     for (let i = 0; i < 5; i += 1) {
       avanzar(TOLERANCIA_SIN_LATIDO - 1_000);
@@ -197,7 +197,7 @@ describe('latido', () => {
 
   it('rechaza un latido con el token equivocado', () => {
     const registro = nuevoRegistro();
-    registro.registrar({ ...identidad, enlace: enlaceDePrueba().enlace });
+    registro.registrar({ modo: 'usuario', ...identidad, enlace: enlaceDePrueba().enlace });
     const otro = generarIdentidadDeSala();
 
     expect(registro.latido(identidad.sala, otro.tokenDeHost)).toEqual({
@@ -219,7 +219,7 @@ describe('latido', () => {
 describe('cambio de invitación — B8', () => {
   function salaRegistrada() {
     const registro = nuevoRegistro();
-    registro.registrar({
+    registro.registrar({ modo: 'usuario',
       sala: identidad.sala,
       tokenDeHost: identidad.tokenDeHost,
       tokenDeInvitacion: identidad.tokenDeInvitacion,
@@ -258,7 +258,7 @@ describe('cambio de invitación — B8', () => {
 describe('expiración por falta de latido', () => {
   it('la sala desaparece y el contador vuelve a cero', () => {
     const registro = nuevoRegistro();
-    registro.registrar({ ...identidad, enlace: enlaceDePrueba().enlace });
+    registro.registrar({ modo: 'usuario', ...identidad, enlace: enlaceDePrueba().enlace });
 
     avanzar(TOLERANCIA_SIN_LATIDO + 1);
 
@@ -268,7 +268,7 @@ describe('expiración por falta de latido', () => {
 
   it('justo en el límite todavía está viva', () => {
     const registro = nuevoRegistro();
-    registro.registrar({ ...identidad, enlace: enlaceDePrueba().enlace });
+    registro.registrar({ modo: 'usuario', ...identidad, enlace: enlaceDePrueba().enlace });
 
     avanzar(TOLERANCIA_SIN_LATIDO);
 
@@ -278,7 +278,7 @@ describe('expiración por falta de latido', () => {
   it('barrer la retira y cierra su enlace con la causa correcta', () => {
     const registro = nuevoRegistro();
     const caida = enlaceDePrueba();
-    registro.registrar({ ...identidad, enlace: caida.enlace });
+    registro.registrar({ modo: 'usuario', ...identidad, enlace: caida.enlace });
 
     avanzar(TOLERANCIA_SIN_LATIDO + 1);
     const retiradas = registro.barrer();
@@ -293,9 +293,9 @@ describe('expiración por falta de latido', () => {
     const muerta = enlaceDePrueba();
     const otra = generarIdentidadDeSala();
 
-    registro.registrar({ ...identidad, enlace: muerta.enlace });
+    registro.registrar({ modo: 'usuario', ...identidad, enlace: muerta.enlace });
     avanzar(TOLERANCIA_SIN_LATIDO + 1);
-    registro.registrar({ ...otra, enlace: viva.enlace });
+    registro.registrar({ modo: 'usuario', ...otra, enlace: viva.enlace });
 
     registro.barrer();
 
@@ -306,7 +306,7 @@ describe('expiración por falta de latido', () => {
   it('no deja salas fantasma: después de barrer no queda nada', () => {
     const registro = nuevoRegistro();
     for (let i = 0; i < 10; i += 1) {
-      registro.registrar({ ...generarIdentidadDeSala(), enlace: enlaceDePrueba().enlace });
+      registro.registrar({ modo: 'usuario', ...generarIdentidadDeSala(), enlace: enlaceDePrueba().enlace });
     }
 
     avanzar(TOLERANCIA_SIN_LATIDO + 1);
@@ -318,10 +318,10 @@ describe('expiración por falta de latido', () => {
 
   it('el host puede volver a registrar su sala después de expirar', () => {
     const registro = nuevoRegistro();
-    registro.registrar({ ...identidad, enlace: enlaceDePrueba().enlace });
+    registro.registrar({ modo: 'usuario', ...identidad, enlace: enlaceDePrueba().enlace });
 
     avanzar(TOLERANCIA_SIN_LATIDO + 1);
-    const resultado = registro.registrar({ ...identidad, enlace: enlaceDePrueba().enlace });
+    const resultado = registro.registrar({ modo: 'usuario', ...identidad, enlace: enlaceDePrueba().enlace });
 
     expect(resultado).toEqual({ ok: true, reemplazo: false });
     expect(registro.salasVivas()).toBe(1);
@@ -332,7 +332,7 @@ describe('baja', () => {
   it('el host cierra su sala y deja de resolverse', () => {
     const registro = nuevoRegistro();
     const enlace = enlaceDePrueba();
-    registro.registrar({ ...identidad, enlace: enlace.enlace });
+    registro.registrar({ modo: 'usuario', ...identidad, enlace: enlace.enlace });
 
     const resultado = registro.cerrar(identidad.sala, identidad.tokenDeHost);
 
@@ -343,7 +343,7 @@ describe('baja', () => {
 
   it('nadie más puede cerrar una sala ajena', () => {
     const registro = nuevoRegistro();
-    registro.registrar({ ...identidad, enlace: enlaceDePrueba().enlace });
+    registro.registrar({ modo: 'usuario', ...identidad, enlace: enlaceDePrueba().enlace });
     const otro = generarIdentidadDeSala();
 
     expect(registro.cerrar(identidad.sala, otro.tokenDeHost)).toEqual({
@@ -357,8 +357,8 @@ describe('baja', () => {
 describe('rastro en el registro de log', () => {
   it('cada evento de una sala se puede seguir filtrando por su identificador', () => {
     const registro = nuevoRegistro();
-    registro.registrar({ ...identidad, enlace: enlaceDePrueba().enlace });
-    registro.registrar({ ...identidad, enlace: enlaceDePrueba().enlace });
+    registro.registrar({ modo: 'usuario', ...identidad, enlace: enlaceDePrueba().enlace });
+    registro.registrar({ modo: 'usuario', ...identidad, enlace: enlaceDePrueba().enlace });
     registro.cerrar(identidad.sala, identidad.tokenDeHost);
 
     const deLaSala = lineas.filter((linea) => linea.includes(`sala=${identidad.sala}`));
@@ -368,10 +368,10 @@ describe('rastro en el registro de log', () => {
 
   it('un rechazo deja su causa en el log', () => {
     const registro = nuevoRegistro();
-    registro.registrar({ ...identidad, enlace: enlaceDePrueba().enlace });
+    registro.registrar({ modo: 'usuario', ...identidad, enlace: enlaceDePrueba().enlace });
     const intruso = generarIdentidadDeSala();
 
-    registro.registrar({
+    registro.registrar({ modo: 'usuario',
       sala: identidad.sala,
       tokenDeHost: intruso.tokenDeHost,
       tokenDeInvitacion: intruso.tokenDeInvitacion,
@@ -379,5 +379,21 @@ describe('rastro en el registro de log', () => {
     });
 
     expect(lineas.some((linea) => linea.includes('causa=sala-ocupada-por-otro-host'))).toBe(true);
+  });
+});
+
+describe('salas globales', () => {
+  it('solo devuelve las que se registraron en modo global, sin tokens', () => {
+    const registro = nuevoRegistro();
+    const local = generarIdentidadDeSala();
+    registro.registrar({ modo: 'usuario', ...local, enlace: enlaceDePrueba().enlace });
+    registro.registrar({ modo: 'global', ...identidad, enlace: enlaceDePrueba().enlace });
+
+    const globales = registro.salasGlobales();
+
+    expect(globales.map((sala) => sala.sala)).toEqual([identidad.sala]);
+    expect(globales[0]?.modo).toBe('global');
+    expect(JSON.stringify(globales)).not.toContain(identidad.tokenDeHost);
+    expect(JSON.stringify(globales)).not.toContain(identidad.tokenDeWebDelHost);
   });
 });

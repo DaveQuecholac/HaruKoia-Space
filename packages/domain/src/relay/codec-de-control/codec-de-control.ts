@@ -14,13 +14,17 @@ import {
   comoIdentificadorDeSala,
   comoTokenDeHost,
   comoTokenDeInvitacion,
+  comoTokenDeWebDelHost,
 } from '../../sala/identidad-de-sala/identidad-de-sala.ts';
+import { MODOS_DE_HOST } from '../../sala/modo-de-host/modo-de-host.ts';
 import { esCanal } from '../canal/canal.ts';
 import { comoIdentificadorDeConexion } from '../conexion/conexion.ts';
 import { comoTicket } from '../ticket/ticket.ts';
 import {
   CAUSAS_DE_CIERRE,
+  CAUSAS_DE_HOST_GLOBAL,
   CAUSAS_DE_RECHAZO,
+  CAUSAS_DE_TOKEN_DE_WEB,
   type CausaDeRechazo,
   type MensajeDeControl,
   type TipoDeMensaje,
@@ -78,7 +82,18 @@ const LECTORES: Record<TipoDeMensaje, (datos: Record<string, unknown>) => Mensaj
     sala: comoIdentificadorDeSala(campoDeTexto(datos, 'sala')),
     tokenDeHost: comoTokenDeHost(campoDeTexto(datos, 'tokenDeHost')),
     tokenDeInvitacion: comoTokenDeInvitacion(campoDeTexto(datos, 'tokenDeInvitacion')),
+    modo: unoDe(datos, 'modo', MODOS_DE_HOST),
   }),
+  'token-de-web': (datos) => ({
+    tipo: 'token-de-web',
+    tokenDeInvitacion: comoTokenDeInvitacion(campoDeTexto(datos, 'tokenDeInvitacion')),
+    tokenDeWebDelHost: comoTokenDeWebDelHost(campoDeTexto(datos, 'tokenDeWebDelHost')),
+  }),
+  'token-de-web-rechazado': (datos) => ({
+    tipo: 'token-de-web-rechazado',
+    causa: unoDe(datos, 'causa', CAUSAS_DE_TOKEN_DE_WEB),
+  }),
+  'pedir-host-global': () => ({ tipo: 'pedir-host-global' }),
   latido: () => ({ tipo: 'latido' }),
   'cerrar-sala': () => ({ tipo: 'cerrar-sala' }),
   'cambiar-invitacion': (datos) => ({
@@ -139,6 +154,17 @@ const LECTORES: Record<TipoDeMensaje, (datos: Record<string, unknown>) => Mensaj
   'emparejamiento-rechazado': (datos) => ({
     tipo: 'emparejamiento-rechazado',
     causa: unoDe(datos, 'causa', CAUSAS_DE_RECHAZO),
+  }),
+  'pedir-token-de-web': () => ({ tipo: 'pedir-token-de-web' }),
+  'host-global-entregado': (datos) => ({
+    tipo: 'host-global-entregado',
+    sala: comoIdentificadorDeSala(campoDeTexto(datos, 'sala')),
+    tokenDeInvitacion: comoTokenDeInvitacion(campoDeTexto(datos, 'tokenDeInvitacion')),
+    tokenDeWebDelHost: comoTokenDeWebDelHost(campoDeTexto(datos, 'tokenDeWebDelHost')),
+  }),
+  'host-global-rechazado': (datos) => ({
+    tipo: 'host-global-rechazado',
+    causa: unoDe(datos, 'causa', CAUSAS_DE_HOST_GLOBAL),
   }),
 };
 

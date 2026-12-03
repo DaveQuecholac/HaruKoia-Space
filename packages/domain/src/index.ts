@@ -23,6 +23,8 @@ export {
   rotarTokenDeInvitacion,
 } from './sala/identidad-de-sala/identidad-de-sala.ts';
 
+export { MODOS_DE_HOST, type ModoDeHost, esModoDeHost } from './sala/modo-de-host/modo-de-host.ts';
+
 export { ROLES, type Rol, esRol } from './sala/rol/rol.ts';
 
 export {
@@ -63,12 +65,17 @@ export { type Ticket, comoTicket, generarTicket } from './relay/ticket/ticket.ts
 
 export {
   CAUSAS_DE_CIERRE,
+  CAUSAS_DE_HOST_GLOBAL,
   CAUSAS_DE_RECHAZO,
+  CAUSAS_DE_TOKEN_DE_WEB,
   TIPOS_DEL_HOST,
   TIPOS_DEL_INVITADO,
   TIPOS_DEL_ORQUESTADOR,
+  TIPOS_DE_LA_PESTANA,
   type CausaDeCierre,
+  type CausaDeHostGlobal,
   type CausaDeRechazo,
+  type CausaDeTokenDeWeb,
   type MensajeDeControl,
   type MensajeDelHost,
   type MensajeDelInvitado,

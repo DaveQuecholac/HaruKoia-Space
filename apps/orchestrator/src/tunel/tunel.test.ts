@@ -102,7 +102,7 @@ function cierreConRazon(socket: WebSocket): Promise<{ codigo: number; razon: str
 }
 
 /** Host simulado: se registra y queda esperando avisos de invitados. */
-async function hostRegistrado(identidad: IdentidadDeSala) {
+async function hostRegistrado(identidad: IdentidadDeSala, modo: 'usuario' | 'global' = 'usuario') {
   const control = await conectar(RUTAS.control);
   control.send(
     serializarControl({
@@ -110,6 +110,7 @@ async function hostRegistrado(identidad: IdentidadDeSala) {
       sala: identidad.sala,
       tokenDeHost: identidad.tokenDeHost,
       tokenDeInvitacion: identidad.tokenDeInvitacion,
+      modo,
     }),
   );
 
@@ -178,6 +179,7 @@ describe('registro del host por la conexión de control', () => {
         sala: identidad.sala,
         tokenDeHost: intruso.tokenDeHost,
         tokenDeInvitacion: intruso.tokenDeInvitacion,
+        modo: 'usuario',
       }),
     );
 
@@ -640,5 +642,72 @@ describe('el latido mantiene la sala', () => {
       causa: 'mensaje-no-reconocido',
     });
     expect(tunel.salas.salasVivas()).toBe(1);
+  });
+});
+
+describe('host global por el canal de control', () => {
+  it('entrega el token a esa pestaña y no lo pone en la ruta', async () => {
+    const identidad = generarIdentidadDeSala();
+    const control = await hostRegistrado(identidad, 'global');
+    const pedido = siguienteControl(control);
+    const pestana = await conectar(RUTAS.control);
+    pestana.send(serializarControl({ tipo: 'pedir-host-global' }));
+
+    expect(await pedido).toEqual({ tipo: 'pedir-token-de-web' });
+    control.send(
+      serializarControl({
+        tipo: 'token-de-web',
+        tokenDeInvitacion: identidad.tokenDeInvitacion,
+        tokenDeWebDelHost: identidad.tokenDeWebDelHost,
+      }),
+    );
+
+    expect(await siguienteControl(pestana)).toEqual({
+      tipo: 'host-global-entregado',
+      sala: identidad.sala,
+      tokenDeInvitacion: identidad.tokenDeInvitacion,
+      tokenDeWebDelHost: identidad.tokenDeWebDelHost,
+    });
+    expect(RUTAS.control).not.toContain(identidad.tokenDeWebDelHost);
+  });
+
+  it('una sala de usuario no se ofrece como global', async () => {
+    const identidad = generarIdentidadDeSala();
+    await hostRegistrado(identidad, 'usuario');
+    const pestana = await conectar(RUTAS.control);
+    pestana.send(serializarControl({ tipo: 'pedir-host-global' }));
+
+    expect(await siguienteControl(pestana)).toEqual({
+      tipo: 'host-global-rechazado',
+      causa: 'sala-no-encontrada',
+    });
+  });
+
+  it('la segunda pestaña recibe el rechazo del host', async () => {
+    const identidad = generarIdentidadDeSala();
+    const control = await hostRegistrado(identidad, 'global');
+    const primera = await conectar(RUTAS.control);
+    const pedido = siguienteControl(control);
+    primera.send(serializarControl({ tipo: 'pedir-host-global' }));
+    expect((await pedido).tipo).toBe('pedir-token-de-web');
+    control.send(
+      serializarControl({
+        tipo: 'token-de-web',
+        tokenDeInvitacion: identidad.tokenDeInvitacion,
+        tokenDeWebDelHost: identidad.tokenDeWebDelHost,
+      }),
+    );
+    expect((await siguienteControl(primera)).tipo).toBe('host-global-entregado');
+
+    const segunda = await conectar(RUTAS.control);
+    const otroPedido = siguienteControl(control);
+    segunda.send(serializarControl({ tipo: 'pedir-host-global' }));
+    expect((await otroPedido).tipo).toBe('pedir-token-de-web');
+    control.send(serializarControl({ tipo: 'token-de-web-rechazado', causa: 'host-ya-reclamado' }));
+
+    expect(await siguienteControl(segunda)).toEqual({
+      tipo: 'host-global-rechazado',
+      causa: 'host-ya-reclamado',
+    });
   });
 });

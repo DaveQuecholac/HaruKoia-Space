@@ -22,7 +22,7 @@ describe('arranque de los procesos del motor', () => {
       ]);
 
       expect(estadoDelOrquestador).toEqual({ service: 'orchestrator', status: 'ok' });
-      expect(estadoDelHost).toEqual({ service: 'host', status: 'ok' });
+      expect(estadoDelHost).toEqual({ service: 'host', status: 'ok', modo: 'usuario' });
     },
     30_000,
   );

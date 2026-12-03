@@ -41,15 +41,56 @@ export function envSinProxyDeLoopback(
   return env;
 }
 
+/**
+ * Modo global (H7 / P4): el contenedor no tiene `user.name` ni un prompt.
+ * El modo usuario no entra aquí: su helper de credenciales sigue igual.
+ */
+export function entornoDeGitGlobal(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  if (env.HOST_MODO !== 'global') return {};
+  const nombre = env.GIT_AUTHOR_NAME?.trim() || 'HaruKoia';
+  const correo = env.GIT_AUTHOR_EMAIL?.trim() || 'host@harukoia.local';
+  return {
+    GIT_TERMINAL_PROMPT: '0',
+    GIT_ASKPASS: '/bin/false',
+    GIT_AUTHOR_NAME: nombre,
+    GIT_AUTHOR_EMAIL: correo,
+    GIT_COMMITTER_NAME: env.GIT_COMMITTER_NAME?.trim() || nombre,
+    GIT_COMMITTER_EMAIL: env.GIT_COMMITTER_EMAIL?.trim() || correo,
+  };
+}
+
+/**
+ * La misma cabecera Basic del clon (D-H7-2), solo en modo global y solo si
+ * esta invocación todavía no la trae. Sin usuario y contraseña, no toca el helper.
+ */
+export function prefijoDeCredencialGlobal(
+  env: NodeJS.ProcessEnv,
+  args: readonly string[],
+): readonly string[] {
+  if (env.HOST_MODO !== 'global') return [];
+  if (args.some((arg) => arg.includes('http.extraHeader='))) return [];
+  const usuario = env.GIT_HTTP_USER?.trim() ?? '';
+  const contrasena = env.GIT_HTTP_PASSWORD?.trim() ?? '';
+  if (usuario === '' || contrasena === '') return [];
+  const token = Buffer.from(`${usuario}:${contrasena}`, 'utf8').toString('base64');
+  return ['-c', 'credential.helper=', '-c', `http.extraHeader=Authorization: Basic ${token}`];
+}
+
 export async function ejecutarGit(
   cwd: string,
   args: readonly string[],
   opciones?: { readonly env?: NodeJS.ProcessEnv },
 ): Promise<ResultadoDeGit> {
   try {
-    const { stdout, stderr } = await execFileAsync('git', [...args], {
+    const { stdout, stderr } = await execFileAsync(
+      'git',
+      [...prefijoDeCredencialGlobal(process.env, args), ...args],
+      {
       cwd,
-      env: envSinProxyDeLoopback(process.env, opciones?.env),
+      env: envSinProxyDeLoopback(process.env, {
+        ...entornoDeGitGlobal(process.env),
+        ...opciones?.env,
+      }),
       encoding: 'utf8',
       maxBuffer: 4 * 1024 * 1024,
     });

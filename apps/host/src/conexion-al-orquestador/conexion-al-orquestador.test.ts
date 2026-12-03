@@ -105,6 +105,7 @@ function conectar(
   const conexion = conectarAlOrquestador({
     url,
     identidad,
+    modo: 'usuario',
     manejadores: extra.manejadores ?? sinManejo,
     registro: silencio,
     espera: crearEsperaCreciente({ base: 20, tope: 80 }),
@@ -124,9 +125,15 @@ async function esperarQue(condicion: () => boolean, limite = 3_000): Promise<voi
 
 const pausa = (milisegundos: number) => new Promise((listo) => setTimeout(listo, milisegundos));
 
-/** El registro lleva sala, token de host e invitación vigente; nada más. */
+/** El registro lleva sala, modo, token de host e invitación vigente. */
 function registroDe(identidad: IdentidadDeSala, tokenDeInvitacion = identidad.tokenDeInvitacion): MensajeDeControl {
-  return { tipo: 'registrar', sala: identidad.sala, tokenDeHost: identidad.tokenDeHost, tokenDeInvitacion };
+  return {
+    tipo: 'registrar',
+    sala: identidad.sala,
+    tokenDeHost: identidad.tokenDeHost,
+    tokenDeInvitacion,
+    modo: 'usuario',
+  };
 }
 
 afterEach(async () => {

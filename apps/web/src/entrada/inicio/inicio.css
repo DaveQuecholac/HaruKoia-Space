@@ -35,6 +35,28 @@
   font-size: 13px;
 }
 
+.volverme-host-lado {
+  display: flex;
+  gap: 12px;
+  margin: 0 0 10px;
+  padding: 8px 10px;
+  border: 1px solid #e7e5e4;
+  border-radius: 10px;
+}
+
+.volverme-host-lado legend {
+  padding: 0 4px;
+  color: #78716c;
+  font-size: 12px;
+}
+
+.volverme-host-lado label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+}
+
 .inicio .volverme-host button {
   width: 100%;
   border-color: #1c1917;

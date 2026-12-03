@@ -31,6 +31,8 @@ export type InvitadoDeLaSala = {
   pedirAccion(accion: 'cambiar-invitacion'): void;
   pedirAccion(accion: 'commitear', mensaje: string): void;
   pedirAccion(accion: 'hacer-checkout', id: string): void;
+  pedirAccion(accion: 'publicar', id: string): void;
+  pedirAccion(accion: 'reintentar-publicacion', id: string): void;
   salir(): void;
 };
 
@@ -117,12 +119,12 @@ export function invitadoDeLaSala(opciones: {
         );
         return;
       }
-      if (accion === 'hacer-checkout') {
-        if (typeof mensajeOId !== 'string') throw new Error('hacer-checkout exige id');
+      if (accion === 'hacer-checkout' || accion === 'publicar' || accion === 'reintentar-publicacion') {
+        if (typeof mensajeOId !== 'string') throw new Error(`${accion} exige id`);
         proveedor.sendStateless(
           serializarMensajeDeSala({
             tipo: 'pedir-accion',
-            accion: 'hacer-checkout',
+            accion,
             id: comoIdentificadorDeCommit(mensajeOId),
           }),
         );

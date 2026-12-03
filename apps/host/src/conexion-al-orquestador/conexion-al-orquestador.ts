@@ -18,8 +18,10 @@
 
 import {
   type IdentidadDeSala,
+  type ModoDeHost,
   RUTAS,
   type TokenDeInvitacion,
+  type TokenDeWebDelHost,
   TAMANO_MAXIMO_DE_MENSAJE,
   interpretarControl,
   serializarControl,
@@ -48,14 +50,28 @@ export type EstadoDeLaConexion =
   | 'detenida'
   | 'rechazada';
 
+export type EntregaDeTokenDeWeb =
+  | {
+      readonly ok: true;
+      readonly tokenDeInvitacion: TokenDeInvitacion;
+      readonly tokenDeWebDelHost: TokenDeWebDelHost;
+    }
+  | { readonly ok: false; readonly causa: 'host-ya-reclamado' };
+
 export type OpcionesDeConexion = {
   /** Base del orquestador, por ejemplo `wss://orquestador.ejemplo.com`. */
   readonly url: string;
   readonly identidad: IdentidadDeSala;
+  readonly modo: ModoDeHost;
   readonly manejadores: ManejadoresDeCanal;
   readonly registro: Registro;
   readonly espera?: EsperaCreciente;
   readonly intervaloDeLatido?: number;
+  /**
+   * Solo el modo global. La primera pregunta entrega el token; la siguiente
+   * responde `host-ya-reclamado`. El modo usuario no lo define.
+   */
+  readonly entregarTokenDeWeb?: () => EntregaDeTokenDeWeb;
 };
 
 export type ConexionAlOrquestador = {
@@ -105,6 +121,7 @@ export function conectarAlOrquestador(opciones: OpcionesDeConexion): ConexionAlO
           sala: identidad.sala,
           tokenDeHost: identidad.tokenDeHost,
           tokenDeInvitacion,
+          modo: opciones.modo,
         }),
       );
     });
@@ -200,6 +217,29 @@ export function conectarAlOrquestador(opciones: OpcionesDeConexion): ConexionAlO
       case 'sale-invitado':
         registro.info('el invitado se fue', { conexion: mensaje.conexion });
         return;
+
+      case 'pedir-token-de-web': {
+        const entregar = opciones.entregarTokenDeWeb;
+        if (!entregar) {
+          socket.send(serializarControl({ tipo: 'token-de-web-rechazado', causa: 'no-es-sala-global' }));
+          return;
+        }
+        const decision = entregar();
+        if (!decision.ok) {
+          registro.info('token de web no entregado', { causa: decision.causa });
+          socket.send(serializarControl({ tipo: 'token-de-web-rechazado', causa: decision.causa }));
+          return;
+        }
+        registro.info('token de web entregado a la pestaña que pidió ser host');
+        socket.send(
+          serializarControl({
+            tipo: 'token-de-web',
+            tokenDeInvitacion: decision.tokenDeInvitacion,
+            tokenDeWebDelHost: decision.tokenDeWebDelHost,
+          }),
+        );
+        return;
+      }
 
       default:
         registro.aviso('mensaje de control inesperado', { tipo: mensaje.tipo });

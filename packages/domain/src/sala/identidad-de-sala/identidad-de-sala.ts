@@ -10,8 +10,10 @@
  * - El **token de invitación** da acceso a entrar. Se comparte en el link y se
  *   puede revocar sin cambiar la sala.
  * - El **token de la web del host** (B8) hace host a la pestaña que lo
- *   presenta. Solo lo entrega el host a la web de su propia máquina; el
- *   orquestador no lo ve en ningún mensaje de control.
+ *   presenta. En la sala de usuario solo lo entrega `GET /invitacion` de esa
+ *   máquina. En la sala global (D-H7-4) vuelve por el canal de control del
+ *   orquestador, en la respuesta a la pestaña que pidió ser host, y no va en
+ *   el link.
  *
  * Confundir el primero con los otros dos es exactamente lo que D4 evita: un
  * identificador visible en un log no debe abrir la puerta.

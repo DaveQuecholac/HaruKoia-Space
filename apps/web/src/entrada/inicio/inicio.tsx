@@ -8,6 +8,7 @@ import './inicio.css';
 export function Inicio(props: {
   readonly nombre: string;
   readonly urlDelHost: string;
+  readonly urlDelOrquestador: string;
   readonly alCambiarNombre: () => void;
   readonly alSerHost: (invitacion: Invitacion, tokenDeWebDelHost: TokenDeWebDelHost) => void;
   readonly alUnirse: (enlace: string) => void;
@@ -37,8 +38,12 @@ export function Inicio(props: {
 
       <section className="inicio-bloque">
         <h2>Abrir una sala</h2>
-        <p>Abre la sala del host que corre en esta máquina.</p>
-        <VolvermeHost urlDelHost={props.urlDelHost} alObtener={props.alSerHost} />
+        <p>El contenedor de la nube ya está encendido. El botón solo te vuelve host de esa sala, o de la de esta máquina.</p>
+        <VolvermeHost
+          urlDelHost={props.urlDelHost}
+          urlDelOrquestador={props.urlDelOrquestador}
+          alObtener={props.alSerHost}
+        />
       </section>
 
       <div className="inicio-separador">o</div>

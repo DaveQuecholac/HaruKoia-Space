@@ -20,6 +20,7 @@ import type {
   CausaDeCierre,
   CausaDeRechazo,
   IdentificadorDeSala,
+  ModoDeHost,
   TokenDeHost,
   TokenDeInvitacion,
 } from '@harukoia/domain';
@@ -36,6 +37,7 @@ export type EnlaceDeControl = {
 
 export type SalaRegistrada = {
   readonly sala: IdentificadorDeSala;
+  readonly modo: ModoDeHost;
   readonly enlace: EnlaceDeControl;
   readonly registradaEn: number;
   readonly ultimoLatido: number;
@@ -62,6 +64,7 @@ export type RegistroDeSalas = {
     sala: IdentificadorDeSala;
     tokenDeHost: TokenDeHost;
     tokenDeInvitacion: TokenDeInvitacion;
+    modo: ModoDeHost;
     enlace: EnlaceDeControl;
   }) => Resultado;
   /**
@@ -82,6 +85,8 @@ export type RegistroDeSalas = {
   ) => Resultado;
   readonly cerrar: (sala: IdentificadorDeSala, tokenDeHost: TokenDeHost) => Resultado;
   readonly resolver: (sala: IdentificadorDeSala) => SalaRegistrada | undefined;
+  /** Salas vivas cuyo host se registró en modo global. No incluye tokens. */
+  readonly salasGlobales: () => readonly SalaRegistrada[];
   readonly barrer: () => IdentificadorDeSala[];
   readonly salasVivas: () => number;
 };
@@ -98,10 +103,25 @@ function tokensIguales(unoDado: string, elGuardado: string): boolean {
   return timingSafeEqual(dado, guardado);
 }
 
-type Entrada = SalaRegistrada & {
+type Entrada = {
+  readonly sala: IdentificadorDeSala;
+  readonly modo: ModoDeHost;
+  readonly enlace: EnlaceDeControl;
+  readonly registradaEn: number;
+  readonly ultimoLatido: number;
   readonly tokenDeHost: TokenDeHost;
   readonly tokenDeInvitacion: TokenDeInvitacion;
 };
+
+function publica(entrada: Entrada): SalaRegistrada {
+  return {
+    sala: entrada.sala,
+    modo: entrada.modo,
+    enlace: entrada.enlace,
+    registradaEn: entrada.registradaEn,
+    ultimoLatido: entrada.ultimoLatido,
+  };
+}
 
 export function crearRegistroDeSalas(opciones: OpcionesDelRegistro): RegistroDeSalas {
   const { registro } = opciones;
@@ -132,7 +152,7 @@ export function crearRegistroDeSalas(opciones: OpcionesDelRegistro): RegistroDeS
   };
 
   return {
-    registrar: ({ sala, tokenDeHost, tokenDeInvitacion, enlace }) => {
+    registrar: ({ sala, tokenDeHost, tokenDeInvitacion, modo, enlace }) => {
       const instante = ahora();
       const previa = salas.get(sala);
       const registroDeLaSala = registro.con({ sala });
@@ -156,6 +176,7 @@ export function crearRegistroDeSalas(opciones: OpcionesDelRegistro): RegistroDeS
         ocupante.enlace.cerrar('host-reemplazado');
         salas.set(sala, {
           sala,
+          modo,
           tokenDeHost,
           tokenDeInvitacion,
           enlace,
@@ -168,6 +189,7 @@ export function crearRegistroDeSalas(opciones: OpcionesDelRegistro): RegistroDeS
 
       salas.set(sala, {
         sala,
+        modo,
         tokenDeHost,
         tokenDeInvitacion,
         enlace,
@@ -236,12 +258,16 @@ export function crearRegistroDeSalas(opciones: OpcionesDelRegistro): RegistroDeS
       if (!entrada) return undefined;
 
       // Los dos tokens se quedan dentro: lo que sale no puede filtrarlos.
-      return {
-        sala: entrada.sala,
-        enlace: entrada.enlace,
-        registradaEn: entrada.registradaEn,
-        ultimoLatido: entrada.ultimoLatido,
-      };
+      return publica(entrada);
+    },
+
+    salasGlobales: () => {
+      const globales: SalaRegistrada[] = [];
+      for (const entrada of salas.values()) {
+        if (expirada(entrada) || entrada.modo !== 'global') continue;
+        globales.push(publica(entrada));
+      }
+      return globales;
     },
 
     barrer: () => {

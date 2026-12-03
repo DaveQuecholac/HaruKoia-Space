@@ -334,6 +334,10 @@ M19 y M20 no son una épica aparte: cada épica termina con sus pruebas y sus es
 
 **Deuda consciente.** Sin autenticación, las salas globales se limitan a repositorios que el equipo acepte exponer con link.
 
+**Plan.** Rama `dev/repositorio-global`: [docs/dev/dev/repositorio-global/](../../dev/dev/repositorio-global/README.md). Además de H7-T1…T5, los pasos finales cierran el alcance que ya está en la v2 y todavía no opera: `space host` en un checkout cualquiera, réplica central desplegada, historial en la web con el host apagado, y la entrega por git a quien no estuvo.
+
+**Arranque cerrado el 2026-12-02 (P1).** El identificador es la URL git. El contenedor global permanece encendido y el botón solo vuelve host. El rol de host llega por el canal del orquestador. La credencial de prueba es simple y a propósito insegura: vive solo en el análisis de la rama, no aquí.
+
 ---
 
 ## 11. Catálogo de módulos

@@ -10,6 +10,7 @@ import {
   TIPOS_DEL_HOST,
   TIPOS_DEL_INVITADO,
   TIPOS_DEL_ORQUESTADOR,
+  TIPOS_DE_LA_PESTANA,
 } from '../mensaje-de-control/mensaje-de-control.ts';
 import { generarTicket } from '../ticket/ticket.ts';
 import { interpretarControl, serializarControl } from './codec-de-control.ts';
@@ -25,7 +26,15 @@ const TODOS: MensajeDeControl[] = [
     sala: identidad.sala,
     tokenDeHost: identidad.tokenDeHost,
     tokenDeInvitacion: identidad.tokenDeInvitacion,
+    modo: 'usuario',
   },
+  {
+    tipo: 'token-de-web',
+    tokenDeInvitacion: identidad.tokenDeInvitacion,
+    tokenDeWebDelHost: identidad.tokenDeWebDelHost,
+  },
+  { tipo: 'token-de-web-rechazado', causa: 'host-ya-reclamado' },
+  { tipo: 'pedir-host-global' },
   { tipo: 'latido' },
   { tipo: 'cerrar-sala' },
   { tipo: 'cambiar-invitacion', tokenDeInvitacion: identidad.tokenDeInvitacion },
@@ -41,6 +50,14 @@ const TODOS: MensajeDeControl[] = [
   { tipo: 'entrada-rechazada', causa: 'token-de-invitacion-invalido' },
   { tipo: 'emparejamiento-aceptado', conexion },
   { tipo: 'emparejamiento-rechazado', causa: 'ticket-invalido' },
+  { tipo: 'pedir-token-de-web' },
+  {
+    tipo: 'host-global-entregado',
+    sala: identidad.sala,
+    tokenDeInvitacion: identidad.tokenDeInvitacion,
+    tokenDeWebDelHost: identidad.tokenDeWebDelHost,
+  },
+  { tipo: 'host-global-rechazado', causa: 'sala-no-encontrada' },
 ];
 
 function ida(mensaje: MensajeDeControl): MensajeDeControl {
@@ -59,7 +76,12 @@ describe('ida y vuelta', () => {
   it('el contrato cubre todos los tipos declarados', () => {
     const cubiertos = new Set(TODOS.map((mensaje) => mensaje.tipo));
 
-    for (const tipo of [...TIPOS_DEL_HOST, ...TIPOS_DEL_INVITADO, ...TIPOS_DEL_ORQUESTADOR]) {
+    for (const tipo of [
+      ...TIPOS_DEL_HOST,
+      ...TIPOS_DEL_INVITADO,
+      ...TIPOS_DE_LA_PESTANA,
+      ...TIPOS_DEL_ORQUESTADOR,
+    ]) {
       expect(cubiertos.has(tipo)).toBe(true);
     }
   });
@@ -156,6 +178,7 @@ describe('nada se ignora en silencio', () => {
         sala: 'SALA!!!!!!!!!!!!',
         tokenDeHost: identidad.tokenDeHost,
         tokenDeInvitacion: identidad.tokenDeInvitacion,
+        modo: 'usuario',
       }),
     );
 
