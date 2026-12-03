@@ -2,6 +2,10 @@
  * POST /interpretacion. La web del host manda la imagen y el título.
  * Bedrock responde el Markdown y esta ruta lo guarda en Harukoia/documentacion.
  * Si el modelo falla, no hay archivo.
+ *
+ * Autorizan el origen configurado de la web y el token de la web del host.
+ * En la sala global esa web está en otra máquina: no se exige loopback.
+ * `GET /invitacion` sigue siendo solo de la propia máquina.
  */
 
 import { timingSafeEqual } from 'node:crypto';
@@ -11,7 +15,6 @@ import type { TokenDeWebDelHost } from '@harukoia/domain';
 
 import { rutaDeMarkdown } from '../convertidor/escribir-conversiones.ts';
 import { tituloDeDocumento } from './guardar-documento.ts';
-import { esDeLaPropiaMaquina } from '../invitacion/invitacion.ts';
 
 export const RUTA_DE_INTERPRETACION = '/interpretacion';
 export const RUTA_DE_CONVERSION = '/interpretacion/convertir';
@@ -136,7 +139,7 @@ async function leerRuta(req: IncomingMessage): Promise<string | null> {
 }
 
 function origenPermitido(req: IncomingMessage, origenDeLaWeb: string): boolean {
-  return esDeLaPropiaMaquina(req.socket.remoteAddress) && req.headers.origin === origenDeLaWeb;
+  return req.headers.origin === origenDeLaWeb;
 }
 
 function tokenCoincide(req: IncomingMessage, esperado: string): boolean {

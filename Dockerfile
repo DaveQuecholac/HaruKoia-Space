@@ -33,9 +33,11 @@ ENV APP=${APP}
 WORKDIR /motor
 
 # curl: Coolify (y el HEALTHCHECK de la imagen) lo usan para /health.
-# git y ca-certificates: el host en modo global clona y hace push por HTTPS.
+# git y openssh: el host en modo global clona y hace push.
+# dbus y gnome-keyring: el secret-service donde vive la identidad de la sala.
 RUN apt-get update \
-  && apt-get install -y --no-install-recommends ca-certificates curl git \
+  && apt-get install -y --no-install-recommends \
+    ca-certificates curl dbus-x11 git gnome-keyring openssh-client \
   && rm -rf /var/lib/apt/lists/*
 
 COPY . .
@@ -62,8 +64,11 @@ ENV VITE_TLDRAW_LICENSE_KEY=${VITE_TLDRAW_LICENSE_KEY}
 
 RUN if [ "$APP" = "web" ]; then pnpm --filter @harukoia/web build; fi
 
-# El proceso corre como `node`. El clon de la sala global y el SQLite viven en /motor/data.
-RUN mkdir -p /motor/data && chown -R node:node /motor/data
+# El proceso corre como `node`. El clon de la sala global, el SQLite y el
+# keyring viven en /motor/data.
+RUN mkdir -p /motor/data \
+  && chown -R node:node /motor/data \
+  && chmod 755 scripts/entrar-contenedor.sh
 
 ENV HOST=0.0.0.0
 ENV PORT=8080
@@ -74,5 +79,4 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
 
 USER node
 
-# Forma de shell para que `${APP}` se expanda.
-CMD node apps/${APP}/src/main.ts
+CMD ["/motor/scripts/entrar-contenedor.sh"]
