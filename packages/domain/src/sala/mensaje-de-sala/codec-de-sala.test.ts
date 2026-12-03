@@ -54,6 +54,8 @@ describe('codec de mensajes de sala', () => {
         padre: null,
       },
       { tipo: 'checkout-hecho', id: generarIdentificadorDeCommit() },
+      { tipo: 'estado-de-replica', estado: 'al-dia' },
+      { tipo: 'estado-de-replica', estado: 'pendiente-de-subir' },
       {
         tipo: 'estado-de-push',
         documento: 'p2docaaaaaaaaaaaa',

@@ -2,7 +2,12 @@ import { mkdir } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import path from 'node:path';
 
-import { crearVinculoSalaRepo, generarIdentidadDeSala, type IdentidadDeSala } from '@harukoia/domain';
+import {
+  crearVinculoSalaRepo,
+  generarIdentidadDeSala,
+  type EstadoDeReplica,
+  type IdentidadDeSala,
+} from '@harukoia/domain';
 
 import { cambiarInvitacion } from './acciones-de-sala/cambiar-invitacion/cambiar-invitacion.ts';
 import { commitear } from './acciones-de-sala/commitear/commitear.ts';
@@ -129,25 +134,29 @@ registro.info('documento de la sala en disco', { archivo: archivoSqlite });
 registro.info('grafo de commits en disco', { archivo: archivoReplica });
 
 const backendUrl = process.env.BACKEND_ESCRITURA_URL?.trim();
-const tokenDeHost = process.env.TOKEN_DE_HOST?.trim();
-const subida =
-  backendUrl && tokenDeHost
-    ? {
-        backendUrl,
-        tokenDeHost,
-        sala: identidad.sala,
-        ...(process.env.POWERSYNC_PUBLIC_URL
-          ? { powersyncUrl: process.env.POWERSYNC_PUBLIC_URL }
-          : {}),
-      }
-    : undefined;
+const subida = backendUrl
+  ? {
+      backendUrl,
+      tokenDeHost: identidad.tokenDeHost,
+      sala: identidad.sala,
+      ...(process.env.POWERSYNC_PUBLIC_URL
+        ? { powersyncUrl: process.env.POWERSYNC_PUBLIC_URL }
+        : {}),
+    }
+  : undefined;
 if (subida) {
   registro.info('cola de subida a la réplica activa', { backend: subida.backendUrl });
 } else {
-  registro.info('cola de subida a la réplica inactiva (falta BACKEND_ESCRITURA_URL o TOKEN_DE_HOST)');
+  registro.info('cola de subida a la réplica inactiva (falta BACKEND_ESCRITURA_URL)');
 }
 
-const almacenDeCommits = await abrirAlmacenDeCommits(archivoReplica, subida);
+let estadoDeReplica: EstadoDeReplica | null = subida ? 'al-dia' : null;
+let avisarReplica: (estado: EstadoDeReplica) => void = (estado) => {
+  estadoDeReplica = estado;
+};
+const almacenDeCommits = await abrirAlmacenDeCommits(archivoReplica, subida, (estado) => {
+  avisarReplica(estado);
+});
 const tipDeTrabajo = crearTipDeTrabajo(
   (await almacenDeCommits.listarHistorial(identidad.sala)).at(-1)?.id ?? null,
 );
@@ -191,6 +200,7 @@ try {
     sala: identidad.sala,
     archivoSqlite,
     tokenDeWebDelHost: identidad.tokenDeWebDelHost,
+    estadoDeLaReplica: () => estadoDeReplica,
     // La acción corre después del arranque: para entonces `conexion` ya existe.
     // El token nuevo se guarda cuando el orquestador ya lo confirmó (F5).
     acciones: {
@@ -284,6 +294,11 @@ try {
   registro.error('no se pudo abrir la sala', { archivo: archivoSqlite, causa: causaDe(error) });
   process.exit(1);
 }
+
+avisarReplica = (estado) => {
+  estadoDeReplica = estado;
+  sala.avisarEstadoDeReplica(estado);
+};
 
 function causaDe(error: unknown): string {
   return error instanceof Error ? error.message : String(error);

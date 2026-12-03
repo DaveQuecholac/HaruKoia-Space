@@ -13,6 +13,7 @@ import {
   conectarALaSala,
 } from '../conexion-a-la-sala/conexion-a-la-sala.ts';
 import { HerramientaDeRecorte } from '../herramienta-de-recorte/herramienta-de-recorte.tsx';
+import { HistorialDeLaReplica } from '../historial-de-la-replica/historial-de-la-replica.tsx';
 import { HistorialDeVersiones } from '../historial-de-versiones/historial-de-versiones.tsx';
 import { StagingDeVersion } from '../staging-de-version/staging-de-version.tsx';
 import './pantalla-de-sala.css';
@@ -67,6 +68,7 @@ const ESTADO_VISIBLE = {
 export function PantallaDeSala(props: {
   readonly orquestador: string;
   readonly urlDelHost: string;
+  readonly backendEscritura: string | undefined;
   readonly invitacion: Invitacion;
   readonly nombre: string;
   readonly tokenDeWebDelHost: TokenDeWebDelHost | undefined;
@@ -82,6 +84,7 @@ export function PantallaDeSala(props: {
     commits: [],
     tipDeTrabajo: null,
     estadosDePush: [],
+    estadoDeReplica: null,
   });
   const [intento, setIntento] = useState(0);
   const [copiado, setCopiado] = useState(false);
@@ -146,8 +149,16 @@ export function PantallaDeSala(props: {
     };
   }, [orquestador, invitacion.sala, invitacion.tokenDeInvitacion, nombre, tokenDeWebDelHost, intento]);
 
-  const { estado, participantes, miRol, accionRechazada, commits, tipDeTrabajo, estadosDePush } =
-    instantanea;
+  const {
+    estado,
+    participantes,
+    miRol,
+    accionRechazada,
+    commits,
+    tipDeTrabajo,
+    estadosDePush,
+    estadoDeReplica,
+  } = instantanea;
   const enlace = crearEnlace(window.location.origin, invitacion);
   const enElTablero =
     estado.tipo === 'conectando' ||
@@ -194,6 +205,11 @@ export function PantallaDeSala(props: {
         {enElTablero ? (
           <span className={`sala-estado sala-estado-${estado.tipo}`} aria-live="polite">
             {ESTADO_VISIBLE[estado.tipo]}
+          </span>
+        ) : null}
+        {miRol === 'host' && estadoDeReplica ? (
+          <span className="sala-estado" aria-live="polite">
+            {estadoDeReplica === 'al-dia' ? 'Réplica al día' : 'Cambios pendientes de subir'}
           </span>
         ) : null}
         <span className="sala-orquestador" title={`Orquestador: ${new URL(orquestador).host}`}>
@@ -251,6 +267,9 @@ export function PantallaDeSala(props: {
         <p className="sala-aviso" role="alert">
           {POR_QUE_SE_CERRO[estado.causa]}
         </p>
+      ) : null}
+      {!enElTablero ? (
+        <HistorialDeLaReplica backendUrl={props.backendEscritura} sala={invitacion.sala} />
       ) : null}
       {linkCambiado ? (
         <p className="sala-aviso" aria-live="polite">

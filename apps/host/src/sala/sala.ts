@@ -28,6 +28,7 @@ import { type Connection, Hocuspocus } from '@hocuspocus/server';
 import Database from 'better-sqlite3';
 import {
   type EntradaDeHistorial,
+  type EstadoDeReplica,
   type IdentificadorDeCommit,
   type IdentificadorDeSala,
   type MensajeDelHostDeLaSala,
@@ -78,6 +79,8 @@ export type OpcionesDeLaSala = {
       }>;
   /** Solo para pruebas. */
   readonly tiempoDeEspera?: number;
+  /** Cola de subida visible para el rol de host. Sin réplica configurada, null. */
+  readonly estadoDeLaReplica?: () => EstadoDeReplica | null;
 };
 
 export type SalaEnVivo = {
@@ -96,6 +99,8 @@ export type SalaEnVivo = {
   conexiones(): number;
   /** Documentos cargados en memoria. Siempre uno: el de la sala. */
   documentos(): number;
+  /** Avisa el estado de la cola solo a las conexiones con rol de host. */
+  avisarEstadoDeReplica(estado: EstadoDeReplica): void;
   cerrar(): Promise<void>;
 };
 
@@ -175,6 +180,10 @@ export async function abrirSalaEnVivo(opciones: OpcionesDeLaSala): Promise<SalaE
         tip: foto.tip,
         estadosDePush: foto.estadosDePush ?? [],
       });
+      if (context.rol === 'host') {
+        const estado = opciones.estadoDeLaReplica?.() ?? null;
+        if (estado) enviar(connection, { tipo: 'estado-de-replica', estado });
+      }
       registro.info('rol asignado', { rol: context.rol, commits: foto.commits.length });
     },
     async beforeHandleAwareness({ states, context, socketId }) {
@@ -342,6 +351,13 @@ export async function abrirSalaEnVivo(opciones: OpcionesDeLaSala): Promise<SalaE
     // Hocuspocus cuenta también la conexión directa del host.
     conexiones: () => hocuspocus.getConnectionsCount() - 1,
     documentos: () => hocuspocus.getDocumentsCount(),
+    avisarEstadoDeReplica(estado) {
+      for (const abierta of abiertas.values()) {
+        if (abierta.context?.rol === 'host') {
+          enviar(abierta, { tipo: 'estado-de-replica', estado });
+        }
+      }
+    },
     async cerrar() {
       hocuspocus.closeConnections();
       // El disconnect guarda el documento al momento y después lo descarga.

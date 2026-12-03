@@ -8,6 +8,7 @@
 
 import { comoIdentificadorDeCommit } from '../../commit/identificador-de-commit/identificador-de-commit.ts';
 import { ESTADOS_DE_PUSH } from '../../documento/estado-de-push/estado-de-push.ts';
+import { ESTADOS_DE_REPLICA } from './mensaje-de-sala.ts';
 import { ACCIONES_DE_SALA, CAUSAS_DE_ACCION_RECHAZADA } from '../accion-de-sala/accion-de-sala.ts';
 import { comoTokenDeInvitacion } from '../identidad-de-sala/identidad-de-sala.ts';
 import { ROLES } from '../rol/rol.ts';
@@ -92,6 +93,10 @@ const LECTORES: Record<TipoDeMensajeDeSala, (datos: Record<string, unknown>) => 
     id: comoIdentificadorDeCommit(datos.id),
   }),
   'estado-de-push': (datos) => leerEstadoDePushMensaje(datos),
+  'estado-de-replica': (datos) => ({
+    tipo: 'estado-de-replica',
+    estado: unoDe(datos, 'estado', ESTADOS_DE_REPLICA),
+  }),
 };
 
 function textoObligatorio(datos: Record<string, unknown>, clave: string): string {

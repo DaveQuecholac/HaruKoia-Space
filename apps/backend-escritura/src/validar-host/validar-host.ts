@@ -1,6 +1,7 @@
 /**
- * Quién puede escribir en la réplica: token de host de desarrollo (V6).
- * La sala del body debe coincidir con SALA_DEL_HOST cuando está configurada.
+ * Compara una pareja sala+token ya conocida (H7 / F2).
+ * La pareja que vale es la registrada para esa sala, no una variable única
+ * del proceso.
  */
 
 export type CredencialDeHost = {

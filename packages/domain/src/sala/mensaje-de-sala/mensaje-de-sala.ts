@@ -14,6 +14,10 @@ import type { AccionDeSala, CausaDeAccionRechazada } from '../accion-de-sala/acc
 import type { TokenDeInvitacion } from '../identidad-de-sala/identidad-de-sala.ts';
 import type { Rol } from '../rol/rol.ts';
 
+/** Lo que el host muestra de su cola de subida (v2 §9). */
+export const ESTADOS_DE_REPLICA = ['al-dia', 'pendiente-de-subir'] as const;
+export type EstadoDeReplica = (typeof ESTADOS_DE_REPLICA)[number];
+
 /** Resumen de un commit para la lista de historial (H4-T6). Sin snapshot ni JSON. */
 export type EntradaDeHistorial = {
   readonly id: IdentificadorDeCommit;
@@ -93,7 +97,9 @@ export type MensajeDelHostDeLaSala =
       readonly estadoTipo: TipoDeEstadoDePush;
       readonly causa: string | null;
       readonly marca: number | null;
-    };
+    }
+  /** Cola de subida del host (F3). Destino: solo la conexión con rol de host. */
+  | { readonly tipo: 'estado-de-replica'; readonly estado: EstadoDeReplica };
 
 export type MensajeDeSala = MensajeDelParticipante | MensajeDelHostDeLaSala;
 

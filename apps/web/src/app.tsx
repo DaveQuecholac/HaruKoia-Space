@@ -91,6 +91,7 @@ export function App() {
         <PantallaDeSala
           orquestador={configuracion.orquestador}
           urlDelHost={configuracion.host}
+          backendEscritura={configuracion.backendEscritura}
           invitacion={invitacion}
           nombre={nombre}
           tokenDeWebDelHost={leerCredencialDeHost(sessionStorage, invitacion.sala)}

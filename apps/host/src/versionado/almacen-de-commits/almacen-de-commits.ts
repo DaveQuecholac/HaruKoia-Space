@@ -14,6 +14,7 @@ import { Worker } from 'node:worker_threads';
 import {
   type Commit,
   type DocumentoPublicado,
+  type EstadoDeReplica,
   type IdentificadorDeCommit,
   type IdentificadorDeSala,
   type TableroEnJson,
@@ -92,6 +93,7 @@ const workerPath = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '.
 export async function abrirAlmacenDeCommits(
   archivo: string,
   subida?: CredencialDeSubida,
+  alCambiarEstadoDeReplica?: (estado: EstadoDeReplica) => void,
 ): Promise<AlmacenDeCommits> {
   if (archivo === '' || archivo === ':memory:') {
     throw new Error('el almacén de commits exige un archivo en disco');
@@ -119,6 +121,7 @@ export async function abrirAlmacenDeCommits(
       async fetchCredentials() {
         const res = await fetch(
           `${credencial.backendUrl}/sync/bootstrap?sala=${encodeURIComponent(credencial.sala)}`,
+          { headers: { authorization: `Bearer ${credencial.tokenDeHost}` } },
         );
         if (!res.ok) throw new Error(`bootstrap ${res.status}`);
         const cuerpo = (await res.json()) as { powersyncUrl: string; token: string };
@@ -128,39 +131,45 @@ export async function abrirAlmacenDeCommits(
         };
       },
       async uploadData(database) {
-        const tx = await database.getNextCrudTransaction();
-        if (!tx) return;
+        for (;;) {
+          const tx = await database.getNextCrudTransaction();
+          if (!tx) {
+            alCambiarEstadoDeReplica?.('al-dia');
+            return;
+          }
 
-        const batch = tx.crud.map((op) => ({
-          op: op.op,
-          table: op.table,
-          id: op.id,
-          data: op.opData,
-        }));
+          const batch = tx.crud.map((op) => ({
+            op: op.op,
+            table: op.table,
+            id: op.id,
+            data: op.opData,
+          }));
 
-        const res = await fetch(`${credencial.backendUrl}/api/data`, {
-          method: 'POST',
-          headers: {
-            'content-type': 'application/json',
-            authorization: `Bearer ${credencial.tokenDeHost}`,
-          },
-          body: JSON.stringify({ sala: credencial.sala, batch }),
-        });
+          const res = await fetch(`${credencial.backendUrl}/api/data`, {
+            method: 'POST',
+            headers: {
+              'content-type': 'application/json',
+              authorization: `Bearer ${credencial.tokenDeHost}`,
+            },
+            body: JSON.stringify({ sala: credencial.sala, batch }),
+          });
 
-        if (res.status >= 500) {
-          throw new Error(`backend temporal ${res.status}: ${await res.text()}`);
-        }
+          if (res.status >= 500) {
+            throw new Error(`backend temporal ${res.status}: ${await res.text()}`);
+          }
 
-        const cuerpo = (await res.json()) as { ok?: boolean; causa?: string };
-        if (cuerpo.ok === false) {
-          console.warn('subida rechazada', cuerpo.causa);
+          const cuerpo = (await res.json()) as { ok?: boolean; causa?: string };
+          if (cuerpo.ok === false) {
+            console.warn('subida rechazada', cuerpo.causa);
+            await tx.complete();
+            continue;
+          }
+
           await tx.complete();
-          return;
         }
-
-        await tx.complete();
       },
     });
+    alCambiarEstadoDeReplica?.('al-dia');
   }
 
   return {
@@ -197,6 +206,7 @@ export async function abrirAlmacenDeCommits(
 
       const actualizadoEn = Date.now();
       const participantes = JSON.stringify(creado.commit.participantes);
+      if (subida) alCambiarEstadoDeReplica?.('pendiente-de-subir');
       const estadoYjsBase64 = Buffer.from(datos.estadoYjs).toString('base64');
       const tableroJson = JSON.stringify(datos.tablero);
 
@@ -293,6 +303,7 @@ export async function abrirAlmacenDeCommits(
 
       const actualizadoEn = Date.now();
       const { estadoTipo, estadoCausa, estadoMarca } = aplanadoDeEstado(validado.estado);
+      if (subida) alCambiarEstadoDeReplica?.('pendiente-de-subir');
 
       // PowerSync expone tablas como vistas: no hay UPSERT. Reemplazo = DELETE + INSERT.
       await db.writeTransaction(async (tx) => {

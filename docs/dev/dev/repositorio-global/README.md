@@ -6,7 +6,8 @@
 |-----------|-----------|
 | [analisis-h7-repositorio-global.md](./analisis-h7-repositorio-global.md) | Qué hereda, qué entra, huecos que bloquean, mecanismo, errores, definition of done |
 | [plan-h7-repositorio-global.md](./plan-h7-repositorio-global.md) | Fases H7 (P0–P7) y pasos finales del alcance (F1–F7). Ningún paso autoriza código por sí solo |
-| [evidencia-h7-cierre.md](./evidencia-h7-cierre.md) | Cierre de H7 (P7). F1–F7 siguen abiertos |
+| [plan-f7-humo-laptop-y-pc.md](./plan-f7-humo-laptop-y-pc.md) | Cómo probar F7 mañana con la laptop y la PC. El humo sigue pendiente |
+| [evidencia-h7-cierre.md](./evidencia-h7-cierre.md) | Cierre de H7 (P7). El estado de F1 en adelante está en el plan |
 
 Épicas: [fase-1-modulos-y-tareas.md](../../../fijos/fases/fase-1-modulos-y-tareas.md) §10.  
 Arquitectura: [analisis-arquitectura-v2.md](../../../fijos/arquitectura/analisis-arquitectura-v2.md) §4, §8, §9, §13 y §14.  
@@ -45,7 +46,7 @@ P2–P6 no empiezan mientras el hueco que los bloquea siga abierto. F1–F7 no s
 
 ## Estado
 
-> **P7 hecho (2026-12-02).** H7 cumple el definition of done de la fase 1 §10. La rama sigue abierta: F1 espera un sí.
+> **F6 hecho (2026-12-03).** `Harukoia/documentacion/` sigue en el disco del host. Publicar no lo comitea y `space update` no lo trae. La rama sigue abierta: F7 espera un sí.
 
 | Paso | Qué | Estado |
 |------|-----|--------|
@@ -57,10 +58,10 @@ P2–P6 no empiezan mientras el hueco que los bloquea siga abierto. F1–F7 no s
 | P5 | Interruptor nube o local | **Hecho** |
 | P6 | Rol de host en el servidor | **Hecho** |
 | P7 | Cierre de H7 | **Hecho.** [Evidencia](./evidencia-h7-cierre.md) |
-| F1 | `space host` fuera de este monorepo | D-H7-5 lista. Sin código hasta su turno |
-| F2 | Réplica desplegada, varias salas | Pendiente |
-| F3 | Historial con el host apagado, en la web | Pendiente |
-| F4 | Entrega por el remoto real | Pendiente |
-| F5 | Límite sin autenticación | Pendiente de demostración |
-| F6 | Documento de IA y git | **Decidido:** no hay commit (D-H7-6). La evidencia se anota al llegar al paso |
+| F1 | `space host` fuera de este monorepo | **Hecho.** Cuenta por checkout en `.harukoia/cuenta-de-identidad` |
+| F2 | Réplica desplegada, varias salas | **Hecho.** Credencial por sala. URL portless |
+| F3 | Historial con el host apagado, en la web | **Hecho.** PowerSync por HTTPS. Estado de la réplica en el host |
+| F4 | Entrega por el remoto real | **Hecho.** Git por HTTP. `space update` con el host apagado |
+| F5 | Límite sin autenticación | **Hecho.** Link de la sala de prueba. Sin plan de un repositorio del equipo |
+| F6 | Documento de IA y git | **Hecho.** Sin commit (D-H7-6). [Evidencia](./evidencia-f6-documento-ia.md) |
 | F7 | Humo de la v2 §8 en Makino Hara | Pendiente |

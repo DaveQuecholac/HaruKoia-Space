@@ -32,7 +32,11 @@ cp -n .env.example .env
 podman compose up -d
 curl -sf http://127.0.0.1:18090/probes/liveness   # → 200
 podman compose ps
+# HTTPS para la web (F3). El proceso se queda vivo y publica la ruta.
+node scripts/registrar-ruta-powersync.mjs
 ```
+
+PowerSync sigue escuchando en `127.0.0.1:18090`. La ruta `https://powersync.harukoia.local.iokoia.dev/` apunta a ese puerto para que la web HTTPS no llame a la réplica en claro.
 
 Si el volumen de Postgres **ya existía** antes de `init/02-powersync-role.sh`:
 

@@ -110,6 +110,8 @@ export type InstantaneaDeLaSala = {
   readonly tipDeTrabajo: string | null;
   /** Estados de publicación por commit (H5 / P8). */
   readonly estadosDePush: readonly EstadoDePushVisible[];
+  /** Cola de subida, solo si esta conexión es el host. */
+  readonly estadoDeReplica: 'al-dia' | 'pendiente-de-subir' | null;
 };
 
 export type CursorDePresencia = { readonly x: number; readonly y: number };
@@ -170,6 +172,7 @@ export function conectarALaSala(opciones: OpcionesDeLaConexion): ConexionALaSala
   let commits: CommitVisible[] = [];
   let tipDeTrabajo: string | null = null;
   let estadosDePush: EstadoDePushVisible[] = [];
+  let estadoDeReplica: 'al-dia' | 'pendiente-de-subir' | null = null;
   let yaConecto = false;
 
   function fusionarEstadoDePush(entrada: EstadoDePushVisible): void {
@@ -255,6 +258,8 @@ export function conectarALaSala(opciones: OpcionesDeLaConexion): ConexionALaSala
       } else if (mensaje.tipo === 'checkout-hecho') {
         accionRechazada = undefined;
         tipDeTrabajo = mensaje.id;
+      } else if (mensaje.tipo === 'estado-de-replica') {
+        estadoDeReplica = mensaje.estado;
       } else if (mensaje.tipo === 'estado-de-push') {
         accionRechazada = undefined;
         fusionarEstadoDePush({
@@ -314,6 +319,7 @@ export function conectarALaSala(opciones: OpcionesDeLaConexion): ConexionALaSala
       commits: [...commits],
       tipDeTrabajo,
       estadosDePush: [...estadosDePush],
+      estadoDeReplica,
     });
   }
 

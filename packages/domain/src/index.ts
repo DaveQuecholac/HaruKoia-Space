@@ -35,14 +35,16 @@ export {
   puedePedir,
 } from './sala/accion-de-sala/accion-de-sala.ts';
 
-export type {
-  EntradaDeEstadoDePush,
-  EntradaDeHistorial,
-  MensajeDeSala,
-  MensajeDelHostDeLaSala,
-  MensajeDelParticipante,
-  PedidoDeAccion,
-  TipoDeMensajeDeSala,
+export {
+  ESTADOS_DE_REPLICA,
+  type EstadoDeReplica,
+  type EntradaDeEstadoDePush,
+  type EntradaDeHistorial,
+  type MensajeDeSala,
+  type MensajeDelHostDeLaSala,
+  type MensajeDelParticipante,
+  type PedidoDeAccion,
+  type TipoDeMensajeDeSala,
 } from './sala/mensaje-de-sala/mensaje-de-sala.ts';
 
 export {

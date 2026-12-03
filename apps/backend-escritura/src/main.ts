@@ -11,15 +11,13 @@ import { resolve } from 'node:path';
 
 import { Pool } from 'pg';
 
+import { asegurarTablaDeCredencial, autorizarEnPostgres } from './credencial-de-host/credencial-en-postgres.ts';
 import { emitirTokenDeLectura } from './emitir-jwt/emitir-jwt.ts';
 import { escribirBatch, type OperacionDeCola } from './escribir-batch/escribir-batch.ts';
-import { validarHost } from './validar-host/validar-host.ts';
 
-const sala = obligatorio('SALA_DEL_HOST');
-const tokenDeHost = obligatorio('TOKEN_DE_HOST');
 const databaseUrl = obligatorio('DATABASE_URL');
 const powersyncUrl = obligatorio('POWERSYNC_PUBLIC_URL');
-const puerto = Number(process.env.BACKEND_ESCRITURA_PORT ?? '18091');
+const puerto = Number(process.env.PORT ?? process.env.BACKEND_ESCRITURA_PORT ?? '18091');
 const rutaClave = resolve(
   process.cwd(),
   process.env.SYNC_JWT_PRIVATE_KEY_PATH ?? '../../pruebas/replica-central/keys/local-dev.pem',
@@ -28,6 +26,7 @@ const kid = process.env.SYNC_JWT_KID ?? 'harukoia-pdc-local-1';
 const audience = process.env.SYNC_JWT_AUDIENCE ?? 'powersync-dev';
 
 const pool = new Pool({ connectionString: databaseUrl });
+await asegurarTablaDeCredencial(pool);
 
 const servidor = createServer(async (req, res) => {
   try {
@@ -36,15 +35,34 @@ const servidor = createServer(async (req, res) => {
       json(res, 200, { ok: true, servicio: 'backend-escritura' });
       return;
     }
+    if (req.method === 'OPTIONS' && url.pathname === '/sync/bootstrap') {
+      res.writeHead(204, cabecerasDeLectura());
+      res.end();
+      return;
+    }
     if (req.method === 'GET' && url.pathname === '/sync/bootstrap') {
-      const salaDelToken = url.searchParams.get('sala')?.trim() || sala;
+      const salaPedida = url.searchParams.get('sala')?.trim() ?? '';
+      const tokenPresentado = tokenDesdeAuthorization(req.headers.authorization);
+      if (tokenPresentado) {
+        const validacion = await autorizarEnPostgres(pool, {
+          sala: salaPedida,
+          tokenDeHost: tokenPresentado,
+        });
+        if (!validacion.ok) {
+          json(res, 403, validacion, cabecerasDeLectura());
+          return;
+        }
+      } else if (salaPedida === '') {
+        json(res, 403, { ok: false, causa: 'sin-credencial' }, cabecerasDeLectura());
+        return;
+      }
       const token = await emitirTokenDeLectura({
         rutaClavePrivada: rutaClave,
         kid,
         audience,
-        sala: salaDelToken,
+        sala: salaPedida,
       });
-      json(res, 200, { powersyncUrl, token, sala: salaDelToken });
+      json(res, 200, { powersyncUrl, token, sala: salaPedida }, cabecerasDeLectura());
       return;
     }
     if (req.method === 'POST' && url.pathname === '/api/data') {
@@ -65,7 +83,7 @@ async function atenderSubida(req: IncomingMessage, res: ServerResponse): Promise
     sala: String(cuerpo.sala ?? ''),
     tokenDeHost: tokenDesdeAuthorization(req.headers.authorization) ?? String(cuerpo.tokenDeHost ?? ''),
   };
-  const validacion = validarHost(presentado, { sala, tokenDeHost });
+  const validacion = await autorizarEnPostgres(pool, presentado);
   if (!validacion.ok) {
     console.warn('rechazo', validacion.causa, { sala: presentado.sala || '(vacía)' });
     json(res, 200, { ok: false, causa: validacion.causa });
@@ -73,7 +91,7 @@ async function atenderSubida(req: IncomingMessage, res: ServerResponse): Promise
   }
 
   const batch = Array.isArray(cuerpo.batch) ? (cuerpo.batch as OperacionDeCola[]) : [];
-  const resultado = await escribirBatch(pool, sala, batch);
+  const resultado = await escribirBatch(pool, presentado.sala, batch);
   if (!resultado.ok) {
     const temporal = resultado.causa.startsWith('postgres:');
     console.warn('escritura', resultado.causa);
@@ -110,11 +128,25 @@ function leerJson(req: IncomingMessage): Promise<Record<string, unknown>> {
   });
 }
 
-function json(res: ServerResponse, codigo: number, cuerpo: unknown): void {
+function cabecerasDeLectura(): Record<string, string> {
+  return {
+    'access-control-allow-origin': '*',
+    'access-control-allow-methods': 'GET, OPTIONS',
+    'access-control-allow-headers': 'authorization, content-type',
+  };
+}
+
+function json(
+  res: ServerResponse,
+  codigo: number,
+  cuerpo: unknown,
+  extra?: Record<string, string>,
+): void {
   const texto = JSON.stringify(cuerpo);
   res.writeHead(codigo, {
     'content-type': 'application/json; charset=utf-8',
     'content-length': Buffer.byteLength(texto),
+    ...extra,
   });
   res.end(texto);
 }
@@ -125,8 +157,11 @@ function obligatorio(nombre: string): string {
   return valor;
 }
 
-servidor.listen(puerto, '127.0.0.1', () => {
-  console.info(`backend-escritura escuchando en http://127.0.0.1:${puerto}`, { sala });
+const hostDeEscucha = process.env.HOST ?? '127.0.0.1';
+servidor.listen(puerto, hostDeEscucha, () => {
+  const direccion = servidor.address();
+  const real = typeof direccion === 'object' && direccion ? direccion.port : puerto;
+  console.info(`backend-escritura escuchando en http://${hostDeEscucha}:${real}`);
 });
 
 for (const senal of ['SIGINT', 'SIGTERM'] as const) {

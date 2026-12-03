@@ -44,10 +44,10 @@ La tabla conceptual `rooms` (v2 §5) ya tiene identificador, repo, estado y modo
 | Sala en vivo, link, presencia, lienzo | Host, orquestador, web | Sí, con el host en la laptop y el mismo orquestador en todos |
 | Volverme host | La web pide `GET /invitacion` al host de esa máquina. Solo loopback y solo si el `Origin` es `WEB_ORIGEN` | No arranca el host y no elige un repositorio |
 | Versiones | Commit, historial, checkout en el host. El historial de la sesión viaja por la sala en vivo | El panel del navegador depende de que el host esté conectado |
-| Réplica | `apps/backend-escritura` y la estación `pruebas/replica-central/` | La subida del host está apagada si faltan `BACKEND_ESCRITURA_URL` y `TOKEN_DE_HOST`. El ejemplo apunta a `127.0.0.1`. No hay compose de producto ni despliegue en Makino Hara. El backend de producto exige una sola `SALA_DEL_HOST` |
-| Historial con el host apagado | Un lector Node, en la evidencia V7 | La web no usa PowerSync. La evidencia V7 lo deja pendiente por contenido mixto (web HTTPS, réplica HTTP) |
-| Estado de la réplica en la interfaz | La v2 §9 lo pide: al día, o cambios pendientes de subir | La web no lo muestra |
-| Publicar al repo | Commit y push de `Harukoia/Pizarra/…` a `origin`, con remoto adelantado | Probado contra un remoto git local. El gesto de IA no entra en ese push |
+| Réplica | `apps/backend-escritura` y la estación `pruebas/replica-central/` | F2: el host sube con el token de su identidad a `https://backend-escritura.harukoia.local.iokoia.dev/`. La primera pareja sala+token queda en Postgres. Postgres y PowerSync siguen en la estación local |
+| Historial con el host apagado | La web lee PowerSync cuando la sala no está conectada. La sesión sigue alimentando el panel mientras el host está | F3: `https://powersync.harukoia.local.iokoia.dev/` delante del puerto 18090. El bootstrap sin token entrega el JWT de esa sala y no registra credencial de escritura |
+| Estado de la réplica en la interfaz | La v2 §9 lo pide: al día, o cambios pendientes de subir | F3: el host lo dice con `estado-de-replica`. El espectador no lo recibe |
+| Publicar al repo | Commit y push de `Harukoia/Pizarra/…` a `origin`, con remoto adelantado | F4: la sala de usuario y la sala global publican a un remoto git por HTTP. Quien no estuvo corre `space update` con el host apagado y obtiene `tablero.json` y `documento.md`. La segunda corrida no cambia el árbol. El gesto de IA no entra en ese push |
 | `space host` | Arranca `apps/host/src/main.ts` con el cwd del checkout | El binario no está en el PATH. El proceso hereda el entorno del shell y no carga `apps/host/.env`. Desde otro checkout no resuelve `@harukoia/*`. La identidad por defecto es una sola entrada del keyring de la máquina |
 | Sala global | El comentario de `/invitacion` nombra el caso: sin `WEB_ORIGEN` la ruta no existe | No hay modo global, ni clon por identificador, ni interruptor nube o local |
 | Imagen | El `Dockerfile` de la raíz elige el proceso con `APP`. Coolify construye orquestador y web | El compose de la raíz es solo el orquestador. El host de usuario no va a Coolify |
@@ -82,7 +82,7 @@ Son alcance ya escrito en la v2 §8 y en la fase 1, que esta rama cierra porque 
 | F3 | Con el host apagado, el historial se ve en la web. En el host se ve si la réplica está al día | v2 §8 puntos 5 y 9; v2 §9; evidencia V7 |
 | F4 | Quien no estuvo, en su clon, recibe `Harukoia/Pizarra/…` desde el remoto real del proyecto | v2 §8 puntos 7 y 9; H5 |
 | F5 | Sin autenticación, la sala global solo usa un repositorio que el equipo acepte exponer con link | Deuda consciente de H7. No se diseña la autenticación aquí |
-| F6 | El documento de IA sigue fuera del push de esta rama | D-H7-6. El gesto escribe el archivo y no hace commit ni push |
+| F6 | El documento de IA sigue fuera del push de esta rama | D-H7-6. El gesto escribe el archivo y no hace commit ni push. F6 (2026-12-03): `space update` no lo trae. [Evidencia](./evidencia-f6-documento-ia.md) |
 | F7 | La historia de la v2 §8, de punta a punta, en Makino Hara | fase 1, tabla de despliegue |
 
 ## 6. Decisiones de P1 (2026-12-02)
@@ -98,7 +98,7 @@ Cerradas en el chat. Anotarlas aquí no autoriza el código del paso siguiente. 
 | **D-H7-5** | El host elige la cuenta de identidad **por checkout**. Al primer `space host` en ese toplevel la guarda en un archivo ignorado por git, dentro del checkout. `SALA_IDENTIDAD` sigue siendo un override explícito |
 | **D-H7-6** | Esta rama **no** comitea `Harukoia/documentacion/`. El archivo sigue en el disco del host hasta que alguien lo comitee por fuera. `space update` no lo trae antes |
 
-La autenticación sigue siendo el punto abierto de la v2 §13. Entra antes de la primera sala global con un repositorio del equipo. Hasta entonces vale la deuda consciente, y F5 la demuestra con un repositorio de prueba aceptado para exponerse con link.
+La autenticación sigue siendo el punto abierto de la v2 §13. Entra antes de la primera sala global con un repositorio del equipo. Hasta entonces vale la deuda consciente. F5 (2026-12-03) la demuestra con un repositorio de prueba aceptado para exponerse con el link. No hay plan de despliegue de un repositorio del equipo, ni link privado, ni contraseña, ni un filtro que decida qué remoto se acepta.
 
 ## 7. Mecanismo
 
@@ -128,7 +128,7 @@ Los de la v2 §10 siguen vigentes. Estos son los del modo global y de los pasos 
 | La réplica está caída | La sala en vivo sigue. La cola del host sube al volver |
 | La web pide el historial y el host está apagado | Lo lee de la réplica. Si la réplica tampoco tiene ese commit, el historial muestra lo último que esa sala replicó, no un error de sala cerrada disfrazado |
 | `space host` fuera de un repo git | Error claro, como hoy |
-| Sala global sobre un repo que el equipo no aceptó exponer | No se abre. F5 existe para no saltarse esa deuda |
+| Sala global sobre un repo que el equipo no aceptó exponer | No se abre en esta rama: no hay plan de despliegue ni filtro nuevo. F5 demuestra solo el repositorio de prueba, expuesto con el link. La autenticación sigue abierta en la v2 §13 |
 
 ## 9. Definition of done de la rama
 

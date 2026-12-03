@@ -1,6 +1,10 @@
 /**
- * `space host` — arranca el contenedor host desde este checkout (H5 / P9 / D-H5-4).
+ * `space host` — arranca el contenedor host desde este checkout
+ * (H5 / P9 / D-H5-4, H7 / F1 / D-H7-5).
  * Fuera de un repo git → error claro.
+ * El cwd del host es el toplevel. La cuenta de identidad es la de ese
+ * checkout, salvo `SALA_IDENTIDAD`. La configuración que falte sale de
+ * `apps/host/.env`.
  */
 
 import { spawn, type ChildProcess } from 'node:child_process';
@@ -8,20 +12,27 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { esRepositorioGit } from '../../git/ejecutar-git.ts';
+import { esRepositorioGit, raizDelRepositorioGit } from '../../git/ejecutar-git.ts';
+import { cuentaDelCheckout, entornoDelHost } from './cuenta-del-checkout/cuenta-del-checkout.ts';
 
 export type ResultadoDeHost = {
   readonly codigo: number;
   readonly texto: string;
 };
 
+export type ArranqueDeHost = (opts: {
+  readonly cwd: string;
+  readonly entradaDelHost: string;
+  readonly entorno: NodeJS.ProcessEnv;
+}) => Promise<ResultadoDeHost>;
+
 export type DependenciasDeHost = {
   readonly cwd?: string;
+  readonly entorno?: NodeJS.ProcessEnv;
+  /** Por defecto, `apps/host/.env` junto al `main.ts` del host. */
+  readonly archivoDeConfiguracion?: string;
   /** Inyectable en pruebas: no lanza el proceso real. */
-  readonly arrancar?: (opts: {
-    readonly cwd: string;
-    readonly entradaDelHost: string;
-  }) => Promise<ResultadoDeHost>;
+  readonly arrancar?: ArranqueDeHost;
 };
 
 function rutaDelMainDelHost(): string {
@@ -30,9 +41,14 @@ function rutaDelMainDelHost(): string {
   return path.resolve(aqui, '../../../../host/src/main.ts');
 }
 
+function configuracionDelHost(entradaDelHost: string): string {
+  return path.resolve(path.dirname(entradaDelHost), '../.env');
+}
+
 async function arrancarHostPorDefecto(opts: {
   readonly cwd: string;
   readonly entradaDelHost: string;
+  readonly entorno: NodeJS.ProcessEnv;
 }): Promise<ResultadoDeHost> {
   if (!fs.existsSync(opts.entradaDelHost)) {
     return {
@@ -44,11 +60,23 @@ async function arrancarHostPorDefecto(opts: {
   return await new Promise<ResultadoDeHost>((resolver) => {
     const hijo: ChildProcess = spawn(process.execPath, [opts.entradaDelHost], {
       cwd: opts.cwd,
-      env: process.env,
+      env: opts.entorno,
       stdio: 'inherit',
     });
 
+    const reenviar = (): void => {
+      if (hijo.exitCode === null && hijo.signalCode === null) hijo.kill('SIGTERM');
+    };
+    process.once('SIGTERM', reenviar);
+    process.once('SIGINT', reenviar);
+
+    const soltar = (): void => {
+      process.off('SIGTERM', reenviar);
+      process.off('SIGINT', reenviar);
+    };
+
     hijo.on('error', (error) => {
+      soltar();
       resolver({
         codigo: 1,
         texto: `No se pudo arrancar el host: ${error.message}\n`,
@@ -56,6 +84,7 @@ async function arrancarHostPorDefecto(opts: {
     });
 
     hijo.on('exit', (code, signal) => {
+      soltar();
       if (signal) {
         resolver({ codigo: 1, texto: `Host terminado por señal ${signal}.\n` });
         return;
@@ -69,9 +98,10 @@ async function arrancarHostPorDefecto(opts: {
 }
 
 export async function correrHost(deps: DependenciasDeHost = {}): Promise<ResultadoDeHost> {
-  const cwd = deps.cwd ?? process.cwd();
+  const desde = deps.cwd ?? process.cwd();
+  const entorno = deps.entorno ?? process.env;
 
-  if (!(await esRepositorioGit(cwd))) {
+  if (!(await esRepositorioGit(desde))) {
     return {
       codigo: 1,
       texto:
@@ -79,12 +109,34 @@ export async function correrHost(deps: DependenciasDeHost = {}): Promise<Resulta
     };
   }
 
+  const raiz = await raizDelRepositorioGit(desde);
+  if (raiz === null) {
+    return {
+      codigo: 1,
+      texto:
+        'No es un repositorio git. Ejecuta `space host` dentro del checkout del proyecto (D-H5-4).\n',
+    };
+  }
+
+  let cuenta: string;
+  try {
+    cuenta = cuentaDelCheckout(raiz, entorno).cuenta;
+  } catch (error) {
+    const mensaje = error instanceof Error ? error.message : 'cuenta de identidad ilegible';
+    return { codigo: 1, texto: `${mensaje}\n` };
+  }
+
   const entradaDelHost = rutaDelMainDelHost();
   const arrancar = deps.arrancar ?? arrancarHostPorDefecto;
-
-  process.stdout.write(
-    `Arrancando host con checkout ${cwd}\n(sala↔repo = este directorio)\n`,
+  const envDelHost = entornoDelHost(
+    entorno,
+    deps.archivoDeConfiguracion ?? configuracionDelHost(entradaDelHost),
+    cuenta,
   );
 
-  return arrancar({ cwd, entradaDelHost });
+  process.stdout.write(
+    `Arrancando host con checkout ${raiz}\n(sala↔repo = este directorio)\n`,
+  );
+
+  return arrancar({ cwd: raiz, entradaDelHost, entorno: envDelHost });
 }

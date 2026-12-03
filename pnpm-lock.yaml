@@ -163,6 +163,15 @@ importers:
       '@hocuspocus/provider':
         specifier: ^4.7.0
         version: 4.7.0(y-protocols@1.0.7(yjs@13.6.33))(yjs@13.6.33)
+      '@journeyapps/wa-sqlite':
+        specifier: '1'
+        version: 1.7.2
+      '@powersync/common':
+        specifier: '1'
+        version: 1.58.0
+      '@powersync/web':
+        specifier: ^1.39.2
+        version: 1.39.2(@journeyapps/wa-sqlite@1.7.2)(@powersync/common@1.58.0)
       react:
         specifier: ^19.0.0
         version: 19.3.0
@@ -594,6 +603,9 @@ packages:
       y-protocols: ^1.0.6
       yjs: ^13.6.8
 
+  '@journeyapps/wa-sqlite@1.7.2':
+    resolution: {integrity: sha512-EVRMzqHtHgJBFcTGOgQ5/YlxrYFSXLFFztC5yo6+jQx2mqFR+a1kkLV4IirquiBzIonjmYXfBtvZ26fmI8r9Nw==}
+
   '@jridgewell/gen-mapping@0.3.13':
     resolution: {integrity: sha512-2kkt/7niJ6MgEPxF0bYdQ6etZaA+fQvDcLKckhy1yIQOzaoKjBBjSj63/aLVjYE3qhRt5dvM+uUyfCg6UKCBbA==}
 
@@ -714,6 +726,9 @@ packages:
   '@pm2/pm2-version-check@1.0.4':
     resolution: {integrity: sha512-SXsM27SGH3yTWKc2fKR4SYNxsmnvuBQ9dd6QHtEWmiZ/VqaOYPAIlS8+vMcn27YLtAEBGvNRSh3TPNvtjZgfqA==}
 
+  '@powersync/common@1.58.0':
+    resolution: {integrity: sha512-TvYbR96C7GuH0SAPdGY++YRfxxGeLAWIHPIPfFmq9eSQ6A5DBkBt0LP9Jxtu+f7TA+PqW1UfsT0O8XwenK87Yg==}
+
   '@powersync/common@2.5.0':
     resolution: {integrity: sha512-kMlAfrQddGIAFuO7qCyYxf2yxAKdCrwGany9VcHs8Rx9f5KuqxqaCikzq/SC4Evf/f/sTS5eIwczZPPQboTjxw==}
 
@@ -733,6 +748,13 @@ packages:
     peerDependenciesMeta:
       '@powersync/common':
         optional: true
+
+  '@powersync/web@1.39.2':
+    resolution: {integrity: sha512-1oOjWbuyUfjf9GcNDhzIz79RghkrqotvhEfyoTGy+kl+z4Ia9d9YVe8JMvHBhHfASpNHnlPkYQDhYMcC54bGSQ==}
+    hasBin: true
+    peerDependencies:
+      '@journeyapps/wa-sqlite': ^1.5.0
+      '@powersync/common': ^1.58.0
 
   '@radix-ui/number@1.1.3':
     resolution: {integrity: sha512-Road2bidD0uu/1BGDOWNdPI06g0lIRy6IF9GZcIrDK2KGItfor8IQwQa+yM2ERgHM1MmHxaxpTzk0/Jp42lNfA==}
@@ -1967,6 +1989,10 @@ packages:
   comlink@4.4.2:
     resolution: {integrity: sha512-OxGdvBmJuNKSCMO4NTl1L47VRp6xn2wG4F/2hYzB6tiCb709otOxtEYCSvK80PtjODfXXZu8ds+Nw5kVCjqd2g==}
 
+  commander@12.1.0:
+    resolution: {integrity: sha512-Vw8qHK3bZM9y/P10u3Vib8o/DdkvA2OtPtZvD871QKjy74Wj1WSKFILMPRPSdUSx5RFK1arlJzEtA4PkFgnbuA==}
+    engines: {node: '>=18'}
+
   commander@2.15.1:
     resolution: {integrity: sha512-VlfT9F3V0v+jr4yxPc5gg9s62/fIVWsd2Bk2iD435um1NlGMYdVCq+MjcXnhYq2icNOizHr1kK+5TI6H0Hy0ag==}
 
@@ -2283,6 +2309,9 @@ packages:
 
   js-git@0.7.8:
     resolution: {integrity: sha512-+E5ZH/HeRnoc/LW0AmAyhU+mNcWBzAKE+30+IDMLSLbbK+Tdt02AdkOKq9u15rlJsDEGFqtgckc8ZM59LhhiUA==}
+
+  js-logger@1.6.1:
+    resolution: {integrity: sha512-yTgMCPXVjhmg28CuUH8CKjU+cIKL/G+zTu4Fn4lQxs8mRFH/03QTNvEFngcxfg/gRDiQAOoyCKmMTOm9ayOzXA==}
 
   js-tokens@4.0.0:
     resolution: {integrity: sha512-RdJUflcE3cUzKiMqQgsCu06FPu9UdIJO0beYbPhHN4k6apgJtifcoCtT9bcxOpYBtpD2kCM6Sbzg4CausW/PKQ==}
@@ -3328,6 +3357,8 @@ snapshots:
     transitivePeerDependencies:
       - srvx
 
+  '@journeyapps/wa-sqlite@1.7.2': {}
+
   '@jridgewell/gen-mapping@0.3.13':
     dependencies:
       '@jridgewell/sourcemap-codec': 1.6.0
@@ -3455,6 +3486,10 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
+  '@powersync/common@1.58.0':
+    dependencies:
+      js-logger: 1.6.1
+
   '@powersync/common@2.5.0': {}
 
   '@powersync/node@1.3.1(@powersync/common@2.5.0)(better-sqlite3@12.11.1)':
@@ -3469,6 +3504,13 @@ snapshots:
   '@powersync/shared-internals@1.6.0(@powersync/common@2.5.0)':
     optionalDependencies:
       '@powersync/common': 2.5.0
+
+  '@powersync/web@1.39.2(@journeyapps/wa-sqlite@1.7.2)(@powersync/common@1.58.0)':
+    dependencies:
+      '@journeyapps/wa-sqlite': 1.7.2
+      '@powersync/common': 1.58.0
+      comlink: 4.4.2
+      commander: 12.1.0
 
   '@radix-ui/number@1.1.3': {}
 
@@ -4773,6 +4815,8 @@ snapshots:
 
   comlink@4.4.2: {}
 
+  commander@12.1.0: {}
+
   commander@2.15.1: {}
 
   concurrently@9.2.4:
@@ -5035,6 +5079,8 @@ snapshots:
       culvert: 0.1.2
       git-sha1: 0.1.2
       pako: 0.2.9
+
+  js-logger@1.6.1: {}
 
   js-tokens@4.0.0: {}
 

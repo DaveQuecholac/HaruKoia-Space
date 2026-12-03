@@ -27,12 +27,12 @@ P5   Interruptor nube o local                     H7-T4     hecho
 P6   Rol de host en el servidor                   H7-T5     hecho
 P7   Definition of done de H7                     hecho
         │
-F1   space host en un checkout cualquiera                   D-H7-5 lista; espera su turno
-F2   Réplica desplegada, una credencial por sala
-F3   Historial en la web con el host apagado, y su estado
-F4   Entrega a quien no estuvo, contra el remoto real
-F5   Límite de autenticación, demostrado
-F6   Documento de IA y git                                  decidido: no hay commit (D-H7-6)
+F1   space host en un checkout cualquiera                   hecho
+F2   Réplica desplegada, una credencial por sala            hecho
+F3   Historial en la web con el host apagado, y su estado   hecho
+F4   Entrega a quien no estuvo, contra el remoto real      hecho
+F5   Límite de autenticación, demostrado                   hecho
+F6   Documento de IA y git                                  hecho: no hay commit (D-H7-6)
 F7   Humo de la v2 §8 en Makino Hara
 ```
 
@@ -203,7 +203,7 @@ Cierran lo que la v2 §8 ya pide y hoy no se puede usar. El orden es el de abajo
 
 ## F1 — Host en un checkout cualquiera
 
-**Decisión.** D-H7-5. Espera su turno.
+**Decisión.** D-H7-5.
 
 **Objetivo.** Dentro del checkout de un proyecto, `space host` arranca el host con ese toplevel como copia de trabajo, carga la configuración del host y usa la cuenta de identidad que H-5 haya fijado. `space status` y `space update` siguen operando sobre ese checkout.
 
@@ -215,6 +215,10 @@ Cierran lo que la v2 §8 ya pide y hoy no se puede usar. El orden es el de abajo
 4. El binario se puede invocar sin estar parado en `apps/cli` de este repo.
 
 **Definition of done.** Una laptop se vuelve host del repositorio en el que está parada la terminal.
+
+**Estado.** Hecho (2026-12-02). `space host` arranca `apps/host/src/main.ts` con el toplevel de ese checkout, aunque la terminal esté en un subdirectorio y el binario se invoque fuera de `apps/cli`. La cuenta del keyring de ese checkout queda en `.harukoia/cuenta-de-identidad`. `.git/info/exclude` ignora `.harukoia/`. `SALA_IDENTIDAD` sigue siendo el override y no reescribe el archivo. Lo que falte en el entorno sale de `apps/host/.env`; una variable ya definida en el shell gana. `space status` y `space update` siguen sobre ese toplevel.
+
+Verificación: `apps/cli` `host.test.ts` (7 pruebas) y `packages/pruebas-entre-procesos` `host-en-checkout.test.ts`. El binario, lanzado desde un subdirectorio de un checkout que no es este monorepo, publica `tablero.json` y `documento.md` en ese toplevel. Otro checkout es otra sala. Fuera de git el error sigue siendo el de D-H5-4. Typecheck del CLI en verde.
 
 **Parar.**
 
@@ -235,6 +239,10 @@ Cierran lo que la v2 §8 ya pide y hoy no se puede usar. El orden es el de abajo
 
 **Definition of done.** Más de una sala puede subir. El servicio no está atado a una sola `SALA_DEL_HOST` de desarrollo. Hay una URL de réplica que no es `127.0.0.1` del developer.
 
+**Estado.** Hecho (2026-12-02). El host sube con el `tokenDeHost` de su identidad. El backend guarda la primera pareja sala+token en Postgres (`credencial_de_host`). Otra sala entra con el suyo. Un token distinto para la misma sala, o el token de una sala presentado como otra, se rechaza y el JWT de lectura queda en la sala de ese token. `SALA_DEL_HOST` ya no es configuración del proceso. La URL del backend es `https://backend-escritura.harukoia.local.iokoia.dev/`. Postgres y PowerSync siguen en la estación `pruebas/replica-central/`.
+
+Verificación: `autorizar-host.test.ts` (4) y `replica-varias-salas.test.ts`. Dos hosts dejan su commit en Postgres. El token de la otra sala no escribe y `GET /sync/bootstrap` de la sala ajena responde 403. Con el backend apagado el commit local sigue; al volver, la misma URL recibe el commit pendiente. La salida del orquestador no contiene `/api/data`. `GET /health` en la URL portless responde 200.
+
 **Parar.**
 
 ---
@@ -253,6 +261,10 @@ Cierran lo que la v2 §8 ya pide y hoy no se puede usar. El orden es el de abajo
 4. El arreglo del contenido mixto que anotó la evidencia V7 queda resuelto en el despliegue, no con la réplica en HTTP detrás de la web HTTPS.
 
 **Definition of done.** Quien abre la sala ve el historial aunque el host esté apagado. El estado de la réplica se ve en el host.
+
+**Estado.** Hecho (2026-12-03). Con el host apagado, la web lista por PowerSync los commits que esa sala ya subió. El pedido va a `https://backend-escritura.harukoia.local.iokoia.dev/sync/bootstrap` y la réplica que devuelve es `https://powersync.harukoia.local.iokoia.dev/`. No llama al orquestador para obtenerlos. Un JWT de otra sala no los ve, y ese pedido no registra una credencial de escritura. Con el host en marcha, solo su conexión recibe `estado-de-replica`: “Réplica al día” o “Cambios pendientes de subir”. Si la réplica no tiene commits, la lista queda vacía. La ruta HTTPS de PowerSync la publica `pruebas/replica-central/scripts/registrar-ruta-powersync.mjs` hacia el puerto 18090.
+
+Verificación: `leer-commits-de-la-replica.test.ts`, `historial-web.test.ts` y la sala `rjxsbwwbmd5zge36` en `https://web.harukoia.local.iokoia.dev/` con el host apagado, que mostró “version con la replica caida” y “version de la sala a”. `replica-varias-salas.test.ts` sigue en verde.
 
 **Parar.**
 
@@ -273,6 +285,10 @@ Cierran lo que la v2 §8 ya pide y hoy no se puede usar. El orden es el de abajo
 
 **Definition of done.** Alguien que no estuvo tiene los archivos en su repositorio.
 
+**Estado.** Hecho (2026-12-03). La sala de usuario y la sala global publican al mismo remoto git por HTTP, con la credencial de D-H7-2. No es el bare `file://` de H5 y no es el `origin` de este monorepo. Un segundo clon, que no entró a ninguna sala, corre `space update` con los dos hosts ya apagados y recibe dos `tablero.json` y dos `documento.md`. La segunda corrida dice que ya está al día y la huella de `Harukoia/Pizarra/` no cambia.
+
+Verificación: `packages/pruebas-entre-procesos/src/sala-global/entrega-por-http.test.ts`.
+
 **Parar.**
 
 ---
@@ -289,6 +305,10 @@ Cierran lo que la v2 §8 ya pide y hoy no se puede usar. El orden es el de abajo
 
 **Definition of done.** El límite está probado y escrito. La autenticación sigue sin diseñar en esta rama.
 
+**Estado.** Hecho (2026-12-03). La sala global de la prueba clona un repositorio creado para exponerse con el link (`repo-expuesto-con-link.git`). No es un repositorio del equipo. Quien tiene el link entra: la pestaña con el token de la web del host queda como host y quien entra solo con el link queda como espectador. Un token distinto no entra. El espectador pide `commitear` y el servidor lo rechaza con `rol-insuficiente`; el clon no gana `tablero.json` ni `documento.md`. No se escribió plan de despliegue de un repositorio del equipo, ni link privado, ni contraseña, ni un filtro de repositorios aceptados. La autenticación sigue siendo el punto abierto de la v2 §13.
+
+Verificación: `packages/pruebas-entre-procesos/src/sala-global/limite-sin-autenticacion.test.ts`.
+
 **Parar.**
 
 ---
@@ -296,6 +316,10 @@ Cierran lo que la v2 §8 ya pide y hoy no se puede usar. El orden es el de abajo
 ## F6 — Documento de IA y git
 
 **Decisión.** D-H7-6: esta rama no comitea `Harukoia/documentacion/`. Al llegar el paso, la evidencia anota que el archivo sigue en el disco del host hasta que alguien lo comitee por fuera, y que `space update` no lo trae antes. No hay código de commit.
+
+**Estado.** Hecho (2026-12-03). No se agregó código de commit. El archivo sigue en el disco del host después de publicar la pizarra. `space update` en otro clon trae `Harukoia/Pizarra/…` y no trae `Harukoia/documentacion/`. Evidencia: [evidencia-f6-documento-ia.md](./evidencia-f6-documento-ia.md).
+
+Verificación: `packages/pruebas-entre-procesos/src/sala-global/documento-ia-fuera-del-push.test.ts`.
 
 **Parar.**
 
