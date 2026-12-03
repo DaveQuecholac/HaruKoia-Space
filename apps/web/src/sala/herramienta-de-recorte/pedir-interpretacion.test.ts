@@ -36,6 +36,7 @@ describe('pedir interpretación', () => {
       ruta: 'Harukoia/documentacion/Perros bonitos.md',
       word: 'Harukoia/documentacion/Perros bonitos.docx',
       pdf: 'Harukoia/documentacion/Perros bonitos.pdf',
+      archivos: [],
     });
   });
 

@@ -49,6 +49,7 @@ async function host(modelo: (imagen: Uint8Array) => Promise<string> = async (ima
         },
         convertir: (ruta, markdown) => escribirConversiones(checkout, ruta, markdown),
         reintentar: (ruta) => reintentarConversion(checkout, ruta),
+        leer: (ruta) => readFile(path.join(checkout, ruta)),
       })
     ) {
       return;
@@ -96,6 +97,12 @@ describe('ruta de interpretación', () => {
       word: 'Harukoia/documentacion/Perros bonitos.docx',
       pdf: 'Harukoia/documentacion/Perros bonitos.pdf',
     });
+    const archivos = (uno as { archivos: { formato: string; nombre: string; contenido: string }[] }).archivos;
+    const porFormato = Object.fromEntries(archivos.map((archivo) => [archivo.formato, archivo]));
+    expect(Buffer.from(porFormato.markdown.contenido, 'base64').toString('utf8')).toBe(uno.markdown);
+    expect(porFormato.markdown.nombre).toBe('Perros bonitos.md');
+    expect(Buffer.from(porFormato.word.contenido, 'base64').subarray(0, 2).toString()).toBe('PK');
+    expect(Buffer.from(porFormato.pdf.contenido, 'base64').subarray(0, 5).toString()).toBe('%PDF-');
   });
 
   it('borrar el Word y reintentar no llama al modelo y deja el Markdown', async () => {
@@ -109,7 +116,10 @@ describe('ruta de interpretación', () => {
     const reintento = await pedido(`${url}/convertir`, { ruta: uno.ruta });
 
     expect(reintento.status).toBe(200);
-    expect(await reintento.json()).toMatchObject({ word: uno.word });
+    const cuerpo = (await reintento.json()) as { word: string; archivos: { formato: string; contenido: string }[] };
+    expect(cuerpo.word).toBe(uno.word);
+    const word = cuerpo.archivos.find((archivo) => archivo.formato === 'word');
+    expect(Buffer.from(word?.contenido ?? '', 'base64').subarray(0, 2).toString()).toBe('PK');
     expect(modeloLlamado).toBe(llamadas);
     expect(await readFile(path.join(raiz ?? '', uno.ruta))).toEqual(antes);
     expect((await readFile(path.join(raiz ?? '', uno.word))).subarray(0, 2).toString()).toBe('PK');

@@ -28,6 +28,7 @@ describe('reintentar la conversión', () => {
       ok: true,
       word: 'Harukoia/documentacion/Junta.docx',
       pdf: 'Harukoia/documentacion/Junta.pdf',
+      archivos: [],
     });
   });
 });

@@ -3,8 +3,10 @@
  * No manda la imagen y no pide otra interpretación.
  */
 
+import { archivosDe, type ArchivoDescargable } from './pedir-interpretacion.ts';
+
 export type ResultadoDeConversion =
-  | { readonly ok: true; readonly word: string; readonly pdf: string }
+  | { readonly ok: true; readonly word: string; readonly pdf: string; readonly archivos: readonly ArchivoDescargable[] }
   | { readonly ok: false };
 
 export async function pedirConversion(opciones: {
@@ -30,9 +32,9 @@ export async function pedirConversion(opciones: {
   }
   if (!respuesta.ok) return { ok: false };
   try {
-    const cuerpo = (await respuesta.json()) as { word?: unknown; pdf?: unknown };
+    const cuerpo = (await respuesta.json()) as { word?: unknown; pdf?: unknown; archivos?: unknown };
     if (typeof cuerpo.word !== 'string' || typeof cuerpo.pdf !== 'string') return { ok: false };
-    return { ok: true, word: cuerpo.word, pdf: cuerpo.pdf };
+    return { ok: true, word: cuerpo.word, pdf: cuerpo.pdf, archivos: archivosDe(cuerpo.archivos) };
   } catch {
     return { ok: false };
   }

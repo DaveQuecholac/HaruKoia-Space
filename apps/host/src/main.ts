@@ -1,4 +1,4 @@
-import { mkdir } from 'node:fs/promises';
+import { mkdir, readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import path from 'node:path';
 
@@ -332,6 +332,7 @@ const server = createServer((req, res) => {
       guardar: (titulo, markdown) => guardarDocumento(vinculoSalaRepo.raizDelCheckout, titulo, markdown),
       convertir: (ruta, markdown) => escribirConversiones(vinculoSalaRepo.raizDelCheckout, ruta, markdown),
       reintentar: (ruta) => reintentarConversion(vinculoSalaRepo.raizDelCheckout, ruta),
+      leer: (ruta) => readFile(path.join(vinculoSalaRepo.raizDelCheckout, ruta)),
       alFallar: (causa) => registro.error('no se pudo interpretar la zona', { causa }),
     })
   ) {

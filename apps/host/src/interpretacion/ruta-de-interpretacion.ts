@@ -14,6 +14,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { TokenDeWebDelHost } from '@harukoia/domain';
 
 import { rutaDeMarkdown } from '../convertidor/escribir-conversiones.ts';
+import { archivosDescargables, type LeerArchivo } from './archivos-descargables.ts';
 import { tituloDeDocumento } from './guardar-documento.ts';
 
 export const RUTA_DE_INTERPRETACION = '/interpretacion';
@@ -38,6 +39,7 @@ export type OpcionesDeLaInterpretacion = {
   readonly guardar: GuardarInterpretacion;
   readonly convertir: ConvertirInterpretacion;
   readonly reintentar: (rutaMarkdown: string) => Promise<{ readonly word: string; readonly pdf: string }>;
+  readonly leer: LeerArchivo;
   readonly alFallar?: (causa: string) => void;
 };
 
@@ -101,7 +103,12 @@ async function completar(
     } catch (error) {
       opciones.alFallar?.(error instanceof Error ? error.message : String(error));
     }
-    escribir(res, 200, { markdown, ruta, word, pdf }, opciones.origenDeLaWeb);
+    const archivos = await archivosDescargables(opciones.leer, [
+      { formato: 'markdown', ruta, texto: markdown },
+      ...(word ? [{ formato: 'word' as const, ruta: word }] : []),
+      ...(pdf ? [{ formato: 'pdf' as const, ruta: pdf }] : []),
+    ]);
+    escribir(res, 200, { markdown, ruta, word, pdf, archivos }, opciones.origenDeLaWeb);
   } catch (error) {
     opciones.alFallar?.(error instanceof Error ? error.message : String(error));
     if (!res.headersSent) {
@@ -121,7 +128,12 @@ async function completarReintento(
     return;
   }
   const convertido = await opciones.reintentar(ruta);
-  escribir(res, 200, { ruta, word: convertido.word, pdf: convertido.pdf }, opciones.origenDeLaWeb);
+  const archivos = await archivosDescargables(opciones.leer, [
+    { formato: 'markdown', ruta },
+    { formato: 'word', ruta: convertido.word },
+    { formato: 'pdf', ruta: convertido.pdf },
+  ]);
+  escribir(res, 200, { ruta, word: convertido.word, pdf: convertido.pdf, archivos }, opciones.origenDeLaWeb);
 }
 
 async function leerRuta(req: IncomingMessage): Promise<string | null> {

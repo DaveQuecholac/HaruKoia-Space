@@ -8,7 +8,8 @@ import type { Editor } from 'tldraw';
 
 import { rasterDeLaZona } from './imagen-de-zona.ts';
 import { pedirConversion } from './pedir-conversion.ts';
-import { pedirInterpretacion } from './pedir-interpretacion.ts';
+import { type ArchivoDescargable, pedirInterpretacion } from './pedir-interpretacion.ts';
+import { descargarArchivo } from './descargar-documento.ts';
 import { pedirRasterDelLienzo } from './pedir-raster-del-lienzo.ts';
 import {
   type PuntoDeRecorte,
@@ -41,6 +42,7 @@ export function HerramientaDeRecorte(props: {
   const [wordGuardado, setWordGuardado] = useState<string | null>(null);
   const [pdfGuardado, setPdfGuardado] = useState<string | null>(null);
   const [falloConversion, setFalloConversion] = useState(false);
+  const [descarga, setDescarga] = useState<readonly ArchivoDescargable[] | null>(null);
   const capa = useRef<HTMLDivElement>(null);
   const inicio = useRef<PuntoDeRecorte | null>(null);
   const rectanguloActual = useRef<RectanguloDeRecorte | null>(null);
@@ -159,6 +161,7 @@ export function HerramientaDeRecorte(props: {
       setWordGuardado(resultado.word);
       setPdfGuardado(resultado.pdf);
       setFalloConversion(resultado.word === null || resultado.pdf === null);
+      if (resultado.archivos.length > 0) setDescarga(resultado.archivos);
     } else setFalloInterpretacion(true);
   }
 
@@ -177,6 +180,7 @@ export function HerramientaDeRecorte(props: {
     if (resultado.ok) {
       setWordGuardado(resultado.word);
       setPdfGuardado(resultado.pdf);
+      if (resultado.archivos.length > 0) setDescarga(resultado.archivos);
     } else setFalloConversion(true);
   }
 
@@ -293,6 +297,28 @@ export function HerramientaDeRecorte(props: {
           Interpretar zona
         </button>
       )}
+      {descarga && descarga.length > 0 ? (
+        <section className="herramienta-de-recorte-descarga" role="dialog" aria-label="Descargar documentos">
+          <header className="herramienta-de-recorte-cabecera">
+            <h2>Documentos listos</h2>
+            <button type="button" className="herramienta-de-recorte-cerrar" onClick={() => setDescarga(null)} aria-label="Cerrar descarga">
+              ×
+            </button>
+          </header>
+          <p className="herramienta-de-recorte-guia">Descárgalos en esta computadora.</p>
+          <ul className="herramienta-de-recorte-archivos">
+            {descarga.map((archivo) => (
+              <li key={`${archivo.formato}-${archivo.nombre}`}>
+                <span className="herramienta-de-recorte-tipo">{ETIQUETA[archivo.formato]}</span>
+                <span className="herramienta-de-recorte-archivo">{archivo.nombre}</span>
+                <button type="button" onClick={() => descargarArchivo(archivo)}>
+                  Descargar
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
     </div>
   );
 }
@@ -309,3 +335,5 @@ function Archivo(props: { readonly tipo: string; readonly ruta: string }) {
 function carpetaDe(ruta: string): string {
   return ruta.slice(0, ruta.lastIndexOf('/') + 1);
 }
+
+const ETIQUETA = { markdown: 'MD', word: 'Word', pdf: 'PDF' } as const;
