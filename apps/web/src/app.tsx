@@ -6,7 +6,7 @@ import { type Invitacion, crearEnlace, esRutaDeSala, leerEnlace } from './entrad
 import { Inicio } from './entrada/inicio/inicio.tsx';
 import { guardarNombre, leerNombre } from './entrada/nombre-recordado/nombre-recordado.ts';
 import { PedirNombre } from './entrada/pedir-nombre/pedir-nombre.tsx';
-import { guardarCredencialDeHost, leerCredencialDeHost } from './host/credencial-de-host/credencial-de-host.ts';
+import { guardarCredencialDeHost, leerCredencialDeHost, olvidarCredencialDeHost } from './host/credencial-de-host/credencial-de-host.ts';
 import { PantallaDeSala } from './sala/pantalla-de-sala/pantalla-de-sala.tsx';
 import './app.css';
 
@@ -96,6 +96,10 @@ export function App() {
           tokenDeWebDelHost={leerCredencialDeHost(sessionStorage, invitacion.sala)}
           alCambiarLaInvitacion={(tokenDeInvitacion) => cambiarElLinkEnLaBarra({ sala: invitacion.sala, tokenDeInvitacion })}
           alSalir={() => navegar('/')}
+          alDejarDeSerHost={() => {
+            olvidarCredencialDeHost(sessionStorage, invitacion.sala);
+            navegar('/');
+          }}
         />
       );
     }

@@ -32,3 +32,7 @@ export function leerCredencialDeHost(
     return undefined;
   }
 }
+
+export function olvidarCredencialDeHost(almacen: Pick<Storage, 'removeItem'>, sala: IdentificadorDeSala): void {
+  almacen.removeItem(clave(sala));
+}

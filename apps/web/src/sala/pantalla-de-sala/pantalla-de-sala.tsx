@@ -5,6 +5,7 @@ import type { Editor } from 'tldraw';
 import type * as Y from 'yjs';
 
 import { type Invitacion, crearEnlace } from '../../entrada/enlace-de-invitacion/enlace-de-invitacion.ts';
+import { pedirDejarDeSerHost } from '../../host/dejar-de-ser-host/pedir-dejar-de-ser-host.ts';
 import { Lienzo } from '../lienzo/lienzo.tsx';
 import {
   type ConexionALaSala,
@@ -72,6 +73,7 @@ export function PantallaDeSala(props: {
   readonly tokenDeWebDelHost: TokenDeWebDelHost | undefined;
   readonly alCambiarLaInvitacion: (tokenDeInvitacion: TokenDeInvitacion) => void;
   readonly alSalir: () => void;
+  readonly alDejarDeSerHost: () => void;
 }) {
   const { orquestador, invitacion, nombre, tokenDeWebDelHost } = props;
   const [instantanea, setInstantanea] = useState<InstantaneaDeLaSala>({
@@ -96,6 +98,8 @@ export function PantallaDeSala(props: {
   const [sincronizado, setSincronizado] = useState(false);
   const [editor, setEditor] = useState<Editor | null>(null);
   const [logFallido, setLogFallido] = useState(false);
+  const [dejandoElRol, setDejandoElRol] = useState(false);
+  const [noPudoSoltar, setNoPudoSoltar] = useState(false);
   const conexion = useRef<ConexionALaSala>(undefined);
   const alCambiarLaInvitacion = useRef(props.alCambiarLaInvitacion);
   alCambiarLaInvitacion.current = props.alCambiarLaInvitacion;
@@ -184,6 +188,19 @@ export function PantallaDeSala(props: {
     conexion.current?.reintentarPublicacion(id);
   }
 
+  async function dejarDeSerHost() {
+    if (!tokenDeWebDelHost || dejandoElRol) return;
+    setDejandoElRol(true);
+    setNoPudoSoltar(false);
+    const suelto = await pedirDejarDeSerHost({ urlDelHost: props.urlDelHost, tokenDeWebDelHost });
+    if (!suelto) {
+      setDejandoElRol(false);
+      setNoPudoSoltar(true);
+      return;
+    }
+    props.alDejarDeSerHost();
+  }
+
   return (
     <div className="sala">
       <header className="sala-barra">
@@ -232,6 +249,9 @@ export function PantallaDeSala(props: {
             <button type="button" onClick={cambiarLink} disabled={cambiando || estado.tipo !== 'conectada'}>
               {cambiando ? 'Cambiando…' : 'Cambiar link'}
             </button>
+            <button type="button" onClick={() => void dejarDeSerHost()} disabled={dejandoElRol || !tokenDeWebDelHost}>
+              {dejandoElRol ? 'Saliendo…' : 'Dejar de ser host'}
+            </button>
           </>
         ) : null}
         <button type="button" onClick={props.alSalir}>
@@ -260,6 +280,11 @@ export function PantallaDeSala(props: {
       {accionRechazada ? (
         <p className="sala-aviso" role="alert">
           {POR_QUE_NO_SE_PUDO[accionRechazada.causa]}
+        </p>
+      ) : null}
+      {noPudoSoltar ? (
+        <p className="sala-aviso" role="alert">
+          No se pudo dejar de ser host. Sigues siendo host. Vuelve a intentar.
         </p>
       ) : null}
       {logFallido ? (

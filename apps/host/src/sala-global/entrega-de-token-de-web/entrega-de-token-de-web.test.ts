@@ -17,5 +17,7 @@ describe('entrega del token de web', () => {
       ok: false,
       causa: 'host-ya-reclamado',
     });
+    entrega.soltar();
+    expect(entrega.reclamar(identidad.tokenDeInvitacion).ok).toBe(true);
   });
 });

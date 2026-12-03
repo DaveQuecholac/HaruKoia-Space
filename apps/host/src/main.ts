@@ -19,6 +19,7 @@ import { raizDelRepositorioGit } from './publicacion/git/ejecutar-git.ts';
 import { registro } from './registro-del-proceso/registro-del-proceso.ts';
 import { archivoDeLaSala } from './sala/archivo-de-la-sala.ts';
 import { clonarRepositorio, destinoDelClon, leerEntornoDeClon } from './sala-global/clonar-repositorio/clonar-repositorio.ts';
+import { atenderDejarDeSerHost } from './sala-global/entrega-de-token-de-web/dejar-de-ser-host.ts';
 import { crearEntregaDeTokenDeWeb } from './sala-global/entrega-de-token-de-web/entrega-de-token-de-web.ts';
 import { leerModoDeHost, type ModoDeHost } from './sala-global/modo-de-host/modo-de-host.ts';
 import { publicarSinCheckout } from './sala-global/sin-checkout/sin-checkout.ts';
@@ -318,6 +319,13 @@ if (entornoDeBedrock) {
 }
 
 const server = createServer((req, res) => {
+  if (origenDeLaWeb && entregaDeToken && atenderDejarDeSerHost(req, res, {
+    origenDeLaWeb,
+    tokenDeWebDelHost: identidad.tokenDeWebDelHost,
+    soltar: () => entregaDeToken.soltar(),
+  })) {
+    return;
+  }
   if (origenDeLaWeb && atenderInvitacion(req, res, { identidad, invitacionVigente, origenDeLaWeb })) return;
   if (
     origenDeLaWeb &&

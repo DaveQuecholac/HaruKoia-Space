@@ -1,13 +1,14 @@
 import { generarIdentidadDeSala } from '@harukoia/domain';
 import { describe, expect, it } from 'vitest';
 
-import { guardarCredencialDeHost, leerCredencialDeHost } from './credencial-de-host.ts';
+import { guardarCredencialDeHost, leerCredencialDeHost, olvidarCredencialDeHost } from './credencial-de-host.ts';
 
-function almacenEnMemoria(): Pick<Storage, 'getItem' | 'setItem'> {
+function almacenEnMemoria(): Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> {
   const valores = new Map<string, string>();
   return {
     getItem: (clave) => valores.get(clave) ?? null,
     setItem: (clave, valor) => void valores.set(clave, valor),
+    removeItem: (clave) => void valores.delete(clave),
   };
 }
 
@@ -20,6 +21,14 @@ describe('credencial de host', () => {
 
     expect(leerCredencialDeHost(almacen, una.sala)).toBe(una.tokenDeWebDelHost);
     expect(leerCredencialDeHost(almacen, otra.sala)).toBeUndefined();
+  });
+
+  it('olvidarla deja la pestaña sin rol de host', () => {
+    const almacen = almacenEnMemoria();
+    const una = generarIdentidadDeSala();
+    guardarCredencialDeHost(almacen, una.sala, una.tokenDeWebDelHost);
+    olvidarCredencialDeHost(almacen, una.sala);
+    expect(leerCredencialDeHost(almacen, una.sala)).toBeUndefined();
   });
 
   it('un valor alterado no cuenta como credencial', () => {
